@@ -959,6 +959,16 @@ Setup:
 3. Apply `supabase/migrations/0050_shopify_orders.sql`, redeploy, and press
    "Sync Shopify now" on Data Import (again if it says more are waiting).
 
+A Dev Dashboard app has to be made by the same organisation that owns the
+store and installed on it, with a released version that includes the
+scopes; Shopify may also ask for protected customer data access before it
+lets an app read orders (the app reads no names, emails or addresses).
+When something on Shopify's side isn't set up, "Sync Shopify now" says
+which of these it is, with Shopify's own message; the figures already
+synced are kept. Data Import also says when the app can only see the last
+60 days. Keep the client secret only in Vercel - after a Rotate in the Dev
+Dashboard, put the new one in `SHOPIFY_CLIENT_SECRET` and redeploy.
+
 ## How to update this each month
 
 1. **Odoo sales** sync automatically (daily cron) - no action needed

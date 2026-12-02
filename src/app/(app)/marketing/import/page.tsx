@@ -111,7 +111,11 @@ export default async function ImportPage({
           ? "Set up - press \"Sync Shopify now\" below for the first sync."
           : `Online sales and orders auto-synced from ${shopify.coveredFrom ? monthLabel(shopify.coveredFrom) : "-"}${
               shopify.fullHistory ? " (full history)" : ""
-            }${shopify.backfilling ? " - still reading older orders; each sync carries on" : ""}.`,
+            }${shopify.backfilling ? " - still reading older orders; each sync carries on" : ""}.${
+              shopify.scopes.includes("read_all_orders")
+                ? ""
+                : " The app has no read_all_orders permission, so Shopify only shows it the last 60 days; earlier months keep the hand-entered figures."
+            }`,
       href: "/marketing/financials",
     },
   ];

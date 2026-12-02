@@ -191,6 +191,8 @@ export interface ShopifyStatus {
   fullHistory: boolean;
   currency: string | null;
   backfilling: boolean;
+  /** The permissions Shopify reported for the app at the last sync. */
+  scopes: string[];
 }
 
 export async function shopifyStatus(supabase: SupabaseClient = createAdminClient()): Promise<ShopifyStatus> {
@@ -214,6 +216,7 @@ export async function shopifyStatus(supabase: SupabaseClient = createAdminClient
     fullHistory: Boolean(state?.full_history),
     currency: state?.currency ?? null,
     backfilling: Boolean(state && !state.full_history && state.scopes?.includes("read_all_orders")),
+    scopes: state?.scopes ?? [],
   };
 }
 
