@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { fetchShopifyMonths, mergeShopify } from "@/lib/shopify/months";
+import { CONCIERGE_LABEL } from "@/lib/shopify/orders";
 import { refreshShopifyIfStale } from "@/lib/shopify/sync";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getInsights } from "@/lib/insights";
@@ -74,12 +75,15 @@ function Kpi({
   mom,
   yoy,
   note,
+  sub,
 }: {
   label: string;
   value: string;
   mom?: string | null;
   yoy?: string | null;
   note?: string;
+  /** A line under the value, e.g. what the figure includes. */
+  sub?: string;
 }) {
   return (
     <div className="as-stat">
@@ -87,6 +91,7 @@ function Kpi({
       <div className="as-stat-value" style={{ "--chars": value.length } as React.CSSProperties}>
         {value}
       </div>
+      {sub && <div className="mt-1 text-xs text-zinc-500">{sub}</div>}
       <div className="as-stat-foot flex flex-wrap gap-x-2">
         {mom && <span>MoM {mom}</span>}
         {yoy && <span>YoY {yoy}</span>}
@@ -203,11 +208,13 @@ function StatusTile({
 function Hero({
   label,
   value,
+  sub,
   deltaText,
   deltaStatus,
 }: {
   label: string;
   value: string;
+  sub?: string;
   deltaText?: string;
   deltaStatus?: Status;
 }) {
@@ -222,6 +229,7 @@ function Hero({
     <div className="rounded-xl border border-zinc-200 p-6 dark:border-zinc-800">
       <div className="text-sm text-zinc-500">{label}</div>
       <div className="mt-1 text-4xl font-semibold tracking-tight">{value}</div>
+      {sub && <div className="mt-1 text-sm text-zinc-500">{sub}</div>}
       {deltaText && <div className={`mt-2 text-sm font-medium ${deltaColor}`}>{deltaText}</div>}
     </div>
   );
@@ -397,6 +405,10 @@ export default async function MarketingOverviewPage({
     return { ...area, status, caption, href: bad?.href ?? goodItem?.href ?? area.hrefPrefix };
   });
 
+  // Online concierge: orders typed into Shopify by hand, already inside online sales.
+  const conciergeNote = selected?.metrics.online_concierge_sales_idr
+    ? `incl. ${fmtIdr(selected.metrics.online_concierge_sales_idr)} ${CONCIERGE_LABEL.toLowerCase()} (${selected.metrics.orders_online_concierge} order${selected.metrics.orders_online_concierge === 1 ? "" : "s"})`
+    : undefined;
   const salesMom = deltaLabel(selected?.metrics.online_sales_idr, prior?.metrics.online_sales_idr);
   const salesMomNum =
     selected?.metrics.online_sales_idr && prior?.metrics.online_sales_idr
@@ -442,6 +454,7 @@ export default async function MarketingOverviewPage({
             <Hero
               label="Online sales"
               value={fmtIdr(selected.metrics.online_sales_idr)}
+              sub={conciergeNote}
               deltaText={salesMom ? `${salesMom} vs last month` : undefined}
               deltaStatus={salesStatus}
             />
@@ -536,6 +549,7 @@ export default async function MarketingOverviewPage({
             <Kpi
               label="Online sales"
               value={fmtIdr(selected.metrics.online_sales_idr)}
+              sub={conciergeNote}
               mom={deltaLabel(selected.metrics.online_sales_idr, prior?.metrics.online_sales_idr)}
               yoy={deltaLabel(selected.metrics.online_sales_idr, yoy?.metrics.online_sales_idr)}
             />

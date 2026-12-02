@@ -159,7 +159,7 @@ async function writeMonthlyFacts(supabase: SupabaseClient, coveredFrom: string, 
   const now = new Date();
   const thisMonth = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-01`;
   for (let m = coveredFrom; m <= thisMonth; m = nextMonth(m)) {
-    if (!totals.has(m)) totals.set(m, { online_sales: 0, orders_online: 0, aov_online: null });
+    if (!totals.has(m)) totals.set(m, { online_sales: 0, orders_online: 0, aov_online: null, concierge_sales: 0, orders_concierge: 0 });
   }
   // The app's online sales figures are rupiah; a store in another currency isn't mixed in.
   const suffix = currency === "IDR" ? "_idr" : `_${currency.toLowerCase()}`;
@@ -168,6 +168,9 @@ async function writeMonthlyFacts(supabase: SupabaseClient, coveredFrom: string, 
       ["online_sales" + suffix, t.online_sales],
       ["orders_online", t.orders_online],
       ["aov_online" + suffix, t.aov_online],
+      // Online concierge (orders typed into Shopify by hand) - already inside the two above.
+      ["online_concierge_sales" + suffix, t.concierge_sales],
+      ["orders_online_concierge", t.orders_concierge],
     ]
       .filter(([, v]) => v !== null)
       .map(([metric, value]) => ({ date, source: SHOPIFY_SOURCE, entity_type: "company", entity_id: "asasi", metric, value })),

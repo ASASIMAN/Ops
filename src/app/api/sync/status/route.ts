@@ -3,7 +3,7 @@ import { cronUnauthorized } from "@/lib/cron-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { surveyConfigured } from "@/lib/marketing/survey-sync";
 import { shopifyConfigured } from "@/lib/shopify/sync";
-import { countsAsOnline } from "@/lib/shopify/orders";
+import { CONCIERGE_LABEL, countsAsOnline, isConcierge } from "@/lib/shopify/orders";
 
 export const dynamic = "force-dynamic";
 
@@ -92,7 +92,8 @@ export async function GET(request: NextRequest) {
     for (const o of orders ?? []) {
       const month = `${String(o.local_date).slice(0, 7)}-01`;
       const counted = countsAsOnline(o);
-      const key = `${o.source_name ?? "unknown"}${o.test ? " (test)" : ""}${o.cancelled_at ? " (cancelled)" : ""}`;
+      const channel = isConcierge(o) ? `${CONCIERGE_LABEL} (typed in Shopify)` : (o.source_name ?? "unknown");
+      const key = `${channel}${o.test ? " (test)" : ""}${o.cancelled_at ? " (cancelled)" : ""}`;
       const e = ((byChannel[month] ??= {})[key] ??= { orders: 0, netSales: 0, counted });
       e.orders += 1;
       e.netSales = Math.round((e.netSales + Number(o.net_sales)) * 100) / 100;

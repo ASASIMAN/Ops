@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { fetchShopifyMonths, mergeShopify } from "@/lib/shopify/months";
+import { CONCIERGE_LABEL } from "@/lib/shopify/orders";
 import { refreshShopifyIfStale, shopifyStatus } from "@/lib/shopify/sync";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { updateAssumptionAction } from "./actions";
@@ -127,7 +128,8 @@ export default async function FinancialsPage() {
       <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
         {shopify.configured && shopify.coveredFrom ? (
           <>
-            Online sales and orders: straight from Shopify (net sales, every channel except Shopify POS) from{" "}
+            Online sales and orders: straight from Shopify (net sales, every channel except Shopify POS, including Online
+            concierge - orders typed into Shopify by hand) from{" "}
             {new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(shopify.coveredFrom + "T00:00:00Z"))}
             {shopify.lastSuccess &&
               `, synced ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Makassar" }).format(new Date(shopify.lastSuccess))} (Bali)`}
@@ -234,6 +236,11 @@ export default async function FinancialsPage() {
                   <td className="px-3 py-2 text-right">
                     {fmtIdr(m.metrics.online_sales_idr)}
                     {m.metrics.online_from_shopify ? <span title="From Shopify" className="ml-1 text-zinc-400">◆</span> : null}
+                    {m.metrics.online_concierge_sales_idr ? (
+                      <div className="text-xs text-zinc-500" title="Orders typed into Shopify by hand - included in online sales">
+                        incl. {fmtIdr(m.metrics.online_concierge_sales_idr)} {CONCIERGE_LABEL.toLowerCase()}
+                      </div>
+                    ) : null}
                   </td>
                   <td className="px-3 py-2 text-right">
                     {fmtIdr(m.metrics.meta_ad_spend_idr)}

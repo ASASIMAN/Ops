@@ -926,7 +926,11 @@ to be typed into the Financials sheet.
 - **Online sales = net sales**: line items after discounts and returns,
   without shipping or tax (with tax-inclusive prices the items' share of tax
   is taken out). Every channel except Shopify POS; test and cancelled orders
-  don't count. Months by order date in the shop's time zone. A return comes
+  don't count. Orders typed into Shopify by hand (draft orders - WhatsApp,
+  DM and similar sales) are online sales too, labelled **Online concierge**:
+  Financials and the marketing overview show that part under online sales
+  (`online_concierge_sales_idr`, `orders_online_concierge`). Months by order
+  date in the shop's time zone. A return comes
   off its order's month (Shopify's own report books it in the month of the
   return), so a month can differ slightly from Shopify while returns come in.
 - Orders and their items are kept in `shopify_orders` / `shopify_order_lines`;

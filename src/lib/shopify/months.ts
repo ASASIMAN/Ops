@@ -7,7 +7,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * months Shopify fully covers are in the table, so earlier months keep the
  * hand-entered numbers; the two are never added together.
  */
-export const SHOPIFY_METRICS = ["online_sales_idr", "orders_online", "aov_online_idr"] as const;
+export const SHOPIFY_METRICS = [
+  "online_sales_idr",
+  "orders_online",
+  "aov_online_idr",
+  // The Online concierge part (orders typed into Shopify by hand), already inside online sales.
+  "online_concierge_sales_idr",
+  "orders_online_concierge",
+] as const;
 /** Set to 1 on a month whose online figures came from Shopify. */
 export const FROM_SHOPIFY = "online_from_shopify";
 
