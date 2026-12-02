@@ -38,6 +38,43 @@ export async function GET(request: NextRequest) {
     has("store_survey_responses"),
     has("shopify_orders"),
   ]);
+  // Earlier migrations: a table or column each one adds (or, for 0033, the
+  // ads unique rule the Meta import relies on - an empty upsert checks it
+  // without writing anything).
+  const adsRule = await db.from("ads").upsert([], { onConflict: "ad_name,ad_set_name" }).abortSignal(fresh());
+  const [o20, o21, o22, o23, o27, o29, o31, o32, o38, o39, o41, o42, o43] = await Promise.all([
+    has("ad_monthly_history"),
+    has("visitor_geography"),
+    has("products", "variant_type"),
+    has("sync_runs", "sync_type"),
+    has("lead_time_name_mappings"),
+    has("forecast_events"),
+    has("attribute_aliases"),
+    has("style_merges"),
+    has("bali_tourist_arrivals"),
+    has("members"),
+    has("loyalty_cards"),
+    has("members", "last_seen_at"),
+    has("member_lookups"),
+  ]);
+  const earlier = {
+    "0020 ad monthly history": o20,
+    "0021 visitor geography": o21,
+    "0022 variants": o22,
+    "0023 forecast inventory": o23,
+    "0027 lead times": o27,
+    "0029 PO planning": o29,
+    "0031 attribute aliases": o31,
+    "0032 style merges": o32,
+    // 42P10: no unique rule matches ON CONFLICT (ad_name, ad_set_name) - the migration isn't in.
+    "0033 ads unique per ad set": !adsRule.error ? true : adsRule.error.code === "42P10" ? false : `couldn't check: ${adsRule.error.message}`,
+    "0038 Bali tourist arrivals": o38,
+    "0039 membership": o39,
+    "0041 Odoo loyalty": o41,
+    "0042 member portal": o42,
+    "0043 member email lookup": o43,
+  };
+
   const { data: novMeta } = await db
     .from("facts_daily")
     .select("value")
@@ -122,6 +159,7 @@ export async function GET(request: NextRequest) {
       shopify: shopifyConfigured(),
     },
     database: {
+      ...earlier,
       "0046 budget planner": m46,
       "0047 store merges": m47,
       "0048 POS products": m48,
