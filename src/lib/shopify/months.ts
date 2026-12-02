@@ -17,6 +17,8 @@ export const SHOPIFY_METRICS = [
 ] as const;
 /** Set to 1 on a month whose online figures came from Shopify. */
 export const FROM_SHOPIFY = "online_from_shopify";
+/** Set to 1 on a month whose WA sales are Shopify's manual orders. */
+export const WA_FROM_SHOPIFY = "wa_from_shopify";
 
 export async function fetchShopifyMonths(admin: SupabaseClient): Promise<Map<string, Record<string, number>>> {
   const { data, error } = await admin
@@ -64,5 +66,11 @@ export function mergeShopify<T extends { metrics: Record<string, number> }>(
     }
     for (const metric of SHOPIFY_METRICS) delete entry.metrics[metric];
     Object.assign(entry.metrics, figures, { [FROM_SHOPIFY]: 1 });
+    // WA sales are now the orders typed into Shopify by hand (Online
+    // concierge, not cancelled) - for every month Shopify covers.
+    if (figures.orders_online_concierge !== undefined) {
+      entry.metrics.wa_sales_orders = figures.orders_online_concierge;
+      entry.metrics[WA_FROM_SHOPIFY] = 1;
+    }
   }
 }

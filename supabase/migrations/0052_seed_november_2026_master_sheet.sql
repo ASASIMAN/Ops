@@ -10,6 +10,10 @@
 --     replaced in full. "2.78M" / "5.64M" spends stay empty, as before.
 --   Source rows 21-82 (Nationality, 62 rows, 3,310) -> visitor_geography,
 --     replaced in full.
+-- Purchases: only real purchases count. November's Meta export has no
+-- Purchases column - the sheet's "1" per campaign (and on the two November
+-- top ads) are checkouts started (initiate checkout), so purchases and cost
+-- per purchase are left empty ("no data") for November.
 -- Visitors row 26 isn't here: November's customer sources come from the
 -- in-store form live (src/lib/marketing/survey-sync.ts) and already match.
 -- Online sales, orders and AOV are stored as the sheet has them; where the
@@ -41,8 +45,8 @@ on conflict (date, source, entity_type, entity_id, metric) do update set value =
 
 delete from ad_monthly_history where scheduled_month = '2026-11-01';
 insert into ad_monthly_history (month_label, scheduled_month, ad_label, spend_idr, purchases, impressions, reach, link_clicks, cpm_idr, cost_per_reach_idr, cost_per_purchase_idr, style_tag, pct_change_vs_previous_month) values
-  ('Nov ''26', '2026-11-01', 'Warm Campaign', 1954590, 1, 130917, 56435, null, 14930, 35, 1954590, 'New structure (VID)', '-37%'),
-  ('Nov ''26', '2026-11-01', 'Cold Campaign', 8487943, 1, 538700, 216427, null, 15756, 39, 8487943, 'New structure (VID)', '+9%');
+  ('Nov ''26', '2026-11-01', 'Warm Campaign', 1954590, null, 130917, 56435, null, 14930, 35, null, 'New structure (VID)', '-37%'),
+  ('Nov ''26', '2026-11-01', 'Cold Campaign', 8487943, null, 538700, 216427, null, 15756, 39, null, 'New structure (VID)', '+9%');
 
 delete from ad_monthly_highlights;
 insert into ad_monthly_highlights (rank, ad_label, reason, month_label, spend_idr, purchases, cpm_idr, best_ad_label, instore_purchase_count) values
@@ -51,11 +55,11 @@ insert into ad_monthly_highlights (rank, ad_label, reason, month_label, spend_id
   (3, 'Laskar – March 02 (shop)', '• 3rd-lowest CPA (314,114) • Cold audience, low spend, still converted', 'May ''26', 314114, 1, 28676, 'March 02', 27),
   (4, 'Laskar – June 02 – Warm', '• CPA 490,917 on 2 results • Warm, consistent converter across two months', 'Aug ''26', 981834, 2, 27805, 'June 02 Warm', 12),
   (5, 'Laskar – Sept Cold – Best Sellers', '• Best CPA of September (522,684) • Cold, best-sellers creative • Highest-volume converter of the month (4 results, 2 purchases)', 'Sep ''26', 2090737, 4, 22049, 'Sept Cold Best Sellers', 8),
-  (6, '2610 – WARM – Shop The Look – VID v1', '• NEW. Best CPA of November (540,788) • Only warm converter under the new structure • Low CPM (10,765) on modest spend', 'Nov ''26', 540788, 1, 10765, 'Shop The Look', null),
+  (6, '2610 – WARM – Shop The Look – VID v1', '• NEW. Best CPA of November (540,788) • Only warm converter under the new structure • Low CPM (10,765) on modest spend', 'Nov ''26', 540788, null, 10765, 'Shop The Look', null),
   (7, 'Laskar – June 02', '• CPA 654,295 • Delivered 2 of July''s 3 results on just 12% of spend', 'July ''26', 1308590, 2, 22906, 'June 02', 24),
   (8, 'New Store (canggu)', '• Scalable • Strong CPA • Only Jan converter', 'Jan ''26', null, 4, 16573, 'New Store', 13),
   (9, 'Laskar – Sept Cold – Best Sellers Vid', '• CPA 855,555 on 2 results • Video creative, cold audience', 'Sep ''26', 1711110, 2, 33338, 'Sept Cold BS Vid', 8),
-  (10, '2611 – COLD – Canggu Storefront – VID v1', '• NEW. CPA 872,915 on 1 result • Cold, new November creative', 'Nov ''26', 872915, 1, 16434, 'Canggu Storefront', null),
+  (10, '2611 – COLD – Canggu Storefront – VID v1', '• NEW. CPA 872,915 on 1 result • Cold, new November creative', 'Nov ''26', 872915, null, 16434, 'Canggu Storefront', null),
   (11, 'Gifting Ad', '• Best CPA by far • Lowest CPM • Proven converter', 'Dec ''25', null, 3, 20110, 'Gifting', 13),
   (12, 'Dec Store', '• Volume driver • High clicks', 'Dec ''25', null, null, null, null, null);
 

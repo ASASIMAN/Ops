@@ -150,7 +150,13 @@ export function parseSurvey(values: unknown[][]): ParsedSurvey {
  * it, so "tracked, none" isn't confused with "not tracked").
  */
 export function monthlyCounts(responses: SurveyResponse[]): Map<string, Record<string, number>> {
-  const channels = new Set(responses.map((r) => r.channel));
+  // Every source the Visitors tab has is counted in every month, so a source
+  // nobody gave is 0 (as the sheet shows it), not missing. "Other" only
+  // appears once someone gives an answer outside those sources.
+  const channels = new Set<Channel>([
+    ...(Object.keys(WALKIN_METRICS) as Channel[]).filter((c) => c !== "other"),
+    ...responses.map((r) => r.channel),
+  ]);
   const out = new Map<string, Record<string, number>>();
   for (const r of responses) {
     const month = `${r.visitDate.slice(0, 7)}-01`;

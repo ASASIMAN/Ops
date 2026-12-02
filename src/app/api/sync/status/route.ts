@@ -75,6 +75,16 @@ export async function GET(request: NextRequest) {
     "0043 member email lookup": o43,
   };
 
+  // 0052 (November from the master sheet) and 0053 (duplicate ads history removed).
+  const [{ count: geoRows }, { count: topAds }, { data: adHistory }] = await Promise.all([
+    db.from("visitor_geography").select("*", { head: true, count: "exact" }).abortSignal(fresh()),
+    db.from("ad_monthly_highlights").select("*", { head: true, count: "exact" }).abortSignal(fresh()),
+    db.from("ad_monthly_history").select("month_label, scheduled_month, ad_label, spend_idr, purchases, impressions, reach").abortSignal(fresh()),
+  ]);
+  const historyKeys = (adHistory ?? []).map((r) => JSON.stringify(r));
+  const duplicateHistoryRows = historyKeys.length - new Set(historyKeys).size;
+  const novHistoryRows = (adHistory ?? []).filter((r) => r.scheduled_month === "2026-11-01").length;
+
   const { data: novMeta } = await db
     .from("facts_daily")
     .select("value")
@@ -166,6 +176,8 @@ export async function GET(request: NextRequest) {
       "0049 how-did-you-find-us form": m49,
       "0050 Shopify orders": m50,
       "0051 November Meta spend": novMeta ? Number(novMeta.value) : false,
+      "0052 November master sheet": geoRows === 62 && topAds === 12 && novHistoryRows === 2 ? true : { nationalityRows: geoRows, topAds, novemberAdsHistoryRows: novHistoryRows },
+      "0053 duplicate ads history removed": duplicateHistoryRows === 0 ? true : { duplicateRows: duplicateHistoryRows },
     },
     lastSyncs,
     shopify: shopifyState

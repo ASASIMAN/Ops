@@ -929,7 +929,9 @@ to be typed into the Financials sheet.
   don't count. Orders typed into Shopify by hand (draft orders - WhatsApp,
   DM and similar sales) are online sales too, labelled **Online concierge**:
   Financials and the marketing overview show that part under online sales
-  (`online_concierge_sales_idr`, `orders_online_concierge`). Months by order
+  (`online_concierge_sales_idr`, `orders_online_concierge`). WA sales
+  orders are the same manual orders counted (not cancelled), for every month
+  Shopify covers. Months by order
   date in the shop's time zone. A return comes
   off its order's month (Shopify's own report books it in the month of the
   return), so a month can differ slightly from Shopify while returns come in.

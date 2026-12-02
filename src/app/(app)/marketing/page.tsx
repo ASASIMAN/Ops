@@ -568,6 +568,7 @@ export default async function MarketingOverviewPage({
             <Kpi
               label="WA sales orders"
               value={selected.metrics.wa_sales_orders?.toString() ?? "-"}
+              sub={selected.metrics.wa_from_shopify ? "orders typed into Shopify by hand" : undefined}
               note={selected.metrics.wa_sales_orders === undefined ? "not tracked before Mar '26" : undefined}
             />
             <Kpi
