@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cronUnauthorized } from "@/lib/cron-auth";
 import { runGoogleSync } from "@/lib/google/sync";
 
 export const maxDuration = 60;
@@ -10,13 +11,8 @@ export const maxDuration = 60;
  * the previous run and pick up GA4's typical processing delay).
  */
 async function handleSync(request: NextRequest) {
-  const authHeader = request.headers.get("authorization");
-  if (
-    !process.env.CRON_SECRET ||
-    authHeader !== `Bearer ${process.env.CRON_SECRET}`
-  ) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const denied = cronUnauthorized(request);
+  if (denied) return denied;
 
   const days = Number(request.nextUrl.searchParams.get("days") ?? "3");
 

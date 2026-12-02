@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cronUnauthorized } from "@/lib/cron-auth";
 import { runLoyaltySync, runOdooSync, runStockSync } from "@/lib/odoo/sync";
 
 export const maxDuration = 60;
@@ -23,13 +24,8 @@ export const maxDuration = 60;
  * needs to reach the browser.
  */
 async function handleSync(request: NextRequest) {
-  const authHeader = request.headers.get("authorization");
-  if (
-    !process.env.CRON_SECRET ||
-    authHeader !== `Bearer ${process.env.CRON_SECRET}`
-  ) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const denied = cronUnauthorized(request);
+  if (denied) return denied;
 
   const days = Number(request.nextUrl.searchParams.get("days") ?? "2");
 

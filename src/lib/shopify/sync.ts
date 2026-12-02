@@ -62,7 +62,11 @@ export async function runShopifySync({ maxMs = 40_000 }: { maxMs?: number } = {}
 
   try {
     const { data: stateRow, error: stateError } = await supabase.from("shopify_sync_state").select("*").maybeSingle();
-    if (stateError) throw new Error(`Run ${SHOPIFY_MIGRATION} in Supabase first: ${stateError.message}`);
+    if (stateError) {
+      // Only a missing table means the migration hasn't been run; anything else is reported as it is.
+      const missing = stateError.code === "42P01" || stateError.code === "PGRST205" || /does not exist|could not find the table/i.test(stateError.message);
+      throw new Error(missing ? `Run ${SHOPIFY_MIGRATION} in Supabase first: ${stateError.message}` : `Couldn't read the Shopify sync progress from Supabase: ${stateError.message}`);
+    }
     const state: SyncState = { covered_from: stateRow?.covered_from ?? null, updated_through: stateRow?.updated_through ?? null, full_history: Boolean(stateRow?.full_history) };
 
     const shop = await shopifyGraphQL<{
