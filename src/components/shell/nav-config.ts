@@ -17,6 +17,12 @@ export interface NavItem {
   label: string;
   /** Extra words global search should match this page on. */
   keywords?: string;
+  /**
+   * Not finished yet: listed in the group's collapsed "In progress" section
+   * instead of the main list. The page itself, its address and search are
+   * unchanged - set it back to false to bring it back.
+   */
+  inProgress?: boolean;
 }
 
 export interface NavGroup {
@@ -67,18 +73,18 @@ export const NAV_GROUPS: NavGroup[] = [
     module: "marketing",
     items: [
       { href: "/marketing", label: "Overview", keywords: "spend roas cac marketing command centre" },
+      { href: "/marketing/attribution", label: "Attribution & visitors", keywords: "walk-in sources geography nationality share ga4 search" },
+      { href: "/marketing/financials", label: "Financials", keywords: "budget spend monthly" },
       { href: "/marketing/paid-media", label: "Paid media", keywords: "meta ads google tiktok cpm cpc" },
       { href: "/marketing/organic-social", label: "Organic social", keywords: "instagram tiktok posts reels engagement" },
-      { href: "/marketing/campaigns", label: "Campaigns", keywords: "campaign tracker planner" },
-      { href: "/marketing/creative", label: "Creative planner", keywords: "content calendar activations" },
-      { href: "/marketing/creative-brief", label: "Creative brief", keywords: "monthly review notes" },
       { href: "/marketing/kols", label: "KOL CRM", keywords: "influencers partnerships tiers" },
-      { href: "/marketing/attribution", label: "Attribution & visitors", keywords: "walk-in sources geography ga4 search" },
-      { href: "/marketing/financials", label: "Financials", keywords: "budget spend monthly" },
-      { href: "/marketing/insights", label: "Insights", keywords: "recommendations attention" },
-      { href: "/marketing/tasks", label: "Tasks", keywords: "to do owner due" },
       { href: "/marketing/import", label: "Data import", keywords: "csv upload meta ads" },
       { href: "/marketing/settings", label: "Settings", keywords: "assumptions taxonomy" },
+      { href: "/marketing/campaigns", label: "Campaigns", keywords: "campaign tracker planner", inProgress: true },
+      { href: "/marketing/creative", label: "Creative planner", keywords: "content calendar activations", inProgress: true },
+      { href: "/marketing/creative-brief", label: "Creative brief", keywords: "monthly review notes", inProgress: true },
+      { href: "/marketing/insights", label: "Insights", keywords: "recommendations attention", inProgress: true },
+      { href: "/marketing/tasks", label: "Tasks", keywords: "to do owner due", inProgress: true },
     ],
   },
   {

@@ -1,5 +1,6 @@
 import { runSurveySync, surveyConfigured } from "@/lib/marketing/survey-sync";
 import { runShopifySync, shopifyConfigured } from "@/lib/shopify/sync";
+import { kolSheetConfigured, runKolSheetSync } from "@/lib/marketing/kol-sync";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchGa4Daily } from "./ga4";
 import { fetchSearchConsoleDaily } from "./search-console";
@@ -26,11 +27,13 @@ export async function runGoogleSync(days: number) {
   // The in-store "How did you find us?" form rides along on the same daily
   // cron - only once its Sheets token is set, so it can't fail this sync before then.
   // Shopify online orders ride along too (once its token is set), inside the route's time limit.
-  const [ga4Result, gscResult, surveyResult, shopifyResult] = await Promise.allSettled([
+  // The KOL tab of the master sheet rides along too (same Sheets connection).
+  const [ga4Result, gscResult, surveyResult, shopifyResult, kolResult] = await Promise.allSettled([
     fetchGa4Daily(startDate, endDate),
     fetchSearchConsoleDaily(startDate, endDate),
     surveyConfigured() ? runSurveySync() : Promise.resolve(null),
     shopifyConfigured() ? runShopifySync({ maxMs: 35_000 }) : Promise.resolve(null),
+    kolSheetConfigured() ? runKolSheetSync() : Promise.resolve(null),
   ]);
 
   if (ga4Result.status === "fulfilled") {
@@ -65,12 +68,14 @@ export async function runGoogleSync(days: number) {
     gscRows = gscResult.value.length;
   }
 
-  const errors = [ga4Result, gscResult, surveyResult, shopifyResult]
+  const errors = [ga4Result, gscResult, surveyResult, shopifyResult, kolResult]
     .filter((r): r is PromiseRejectedResult => r.status === "rejected")
     .map((r) => (r.reason instanceof Error ? r.reason.message : String(r.reason)));
   const surveyResponses = surveyResult.status === "fulfilled" ? (surveyResult.value?.responses ?? null) : null;
 
   const shopifyOrders = shopifyResult.status === "fulfilled" ? (shopifyResult.value?.orders ?? null) : null;
 
-  return { ga4Rows, gscRows, surveyResponses, shopifyOrders, errors };
+  const kolRows = kolResult.status === "fulfilled" ? (kolResult.value?.rows ?? null) : null;
+
+  return { ga4Rows, gscRows, surveyResponses, shopifyOrders, kolRows, errors };
 }

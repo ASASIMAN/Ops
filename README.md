@@ -975,6 +975,39 @@ synced are kept. Data Import also says when the app can only see the last
 60 days. Keep the client secret only in Vercel - after a Rotate in the Dev
 Dashboard, put the new one in `SHOPIFY_CLIENT_SECRET` and redeploy.
 
+## KOL CRM <- the master sheet's KOL tab
+
+The KOL tab of "ASASI Marketing & Financial Report" (`MASTER_SHEET_ID`,
+tab `MASTER_SHEET_KOL_TAB`, defaults built in) is the source of truth for
+every KOL it lists (`src/lib/marketing/kol-sync.ts`, `kol-sheet.ts`):
+
+- Read through the same Google Sheets connection as the in-store form
+  (`GOOGLE_SHEETS_REFRESH_TOKEN`; that account must be able to open the
+  master sheet) - every morning with `/api/sync/google`, whenever KOL CRM
+  is opened more than 10 minutes after the last sync, and with "Sync from
+  sheet" on KOL CRM (admin, marketing). The app never writes to the sheet.
+- Columns are found by header (the tab's layout has changed twice). A row
+  is matched to an app record by its NO. once linked (`kols.sheet_no`),
+  else Instagram link + month, else Instagram link alone; unmatched rows
+  are added. Name, links (Instagram, TikTok), gender, category, status,
+  month, date, notes, product given, opportunity cost (text) and
+  deliverables come from the sheet and can't be changed in the app for
+  those KOLs; follower count, PIC, deal terms, numeric cost and performance
+  notes stay app-only.
+- A row removed from the tab leaves its record in the app, unlinked ("Not
+  on the sheet"), as are the older Feb-Aug records the tab no longer has.
+- `0054_kol_sheet_sync.sql` adds the columns, removes the copies left by
+  loading the Feb-Aug list twice, and links the August records that only
+  had a first name.
+
+## Marketing menu
+
+Screens that aren't finished sit in a collapsed, greyed "In progress"
+section of their menu group (`inProgress: true` in
+`src/components/shell/nav-config.ts`): Campaigns, Creative planner,
+Creative brief, Insights, Tasks. Their pages, addresses and search entries
+are unchanged; set the flag back to false to return one to the main list.
+
 ## How to update this each month
 
 1. **Odoo sales** sync automatically (daily cron) - no action needed

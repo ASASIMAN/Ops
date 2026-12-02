@@ -119,6 +119,39 @@ html[data-nav-closed~="customers"] .as-nav-group[data-group="customers"] .as-nav
   line-height: 1.35;
   color: rgb(255 255 255 / 0.72);
 }
+/* The collapsed "In progress" section: unfinished screens, kept reachable but quiet. */
+.as-nav-wip {
+  margin-top: 0.35rem;
+}
+.as-nav-wip-head {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 1.25rem 0.3rem 3.05rem;
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.42);
+  cursor: pointer;
+  list-style: none;
+}
+.as-nav-wip-head::-webkit-details-marker {
+  display: none;
+}
+.as-nav-wip-head::after {
+  content: "+";
+  margin-left: auto;
+}
+.as-nav-wip[open] > .as-nav-wip-head::after {
+  content: "–";
+}
+.as-nav-wip-head:hover {
+  color: rgb(255 255 255 / 0.7);
+}
+.as-nav-link-wip {
+  color: rgb(255 255 255 / 0.45);
+  font-style: italic;
+}
 .as-nav-link:hover {
   background: rgb(255 255 255 / 0.05);
   color: #fff;

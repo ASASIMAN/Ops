@@ -94,17 +94,38 @@ export function Sidebar({ groups }: { groups: NavGroup[] }) {
                 <ChevronIcon className="as-nav-chevron" />
               </button>
               <div className="as-nav-items">
-                {group.items.map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className="as-nav-link"
-                    aria-current={active?.item.href === item.href ? "page" : undefined}
-                  >
-                    {item.label}
-                    <PendingDot />
-                  </Link>
-                ))}
+                {group.items
+                  .filter((item) => !item.inProgress)
+                  .map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className="as-nav-link"
+                      aria-current={active?.item.href === item.href ? "page" : undefined}
+                    >
+                      {item.label}
+                      <PendingDot />
+                    </Link>
+                  ))}
+                {group.items.some((item) => item.inProgress) && (
+                  // Screens that aren't finished: folded away and greyed, still one click off.
+                  <details className="as-nav-wip" open={Boolean(active?.item.inProgress && active.group.id === group.id)}>
+                    <summary className="as-nav-wip-head">In progress</summary>
+                    {group.items
+                      .filter((item) => item.inProgress)
+                      .map((item) => (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          className="as-nav-link as-nav-link-wip"
+                          aria-current={active?.item.href === item.href ? "page" : undefined}
+                        >
+                          {item.label}
+                          <PendingDot />
+                        </Link>
+                      ))}
+                  </details>
+                )}
               </div>
             </div>
           ))}

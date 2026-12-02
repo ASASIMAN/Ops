@@ -101,7 +101,7 @@ export async function GET(request: NextRequest) {
     .limit(200)
     .abortSignal(fresh());
   const lastSyncs: Record<string, unknown> = {};
-  for (const type of ["sales", "stock", "loyalty", "store_survey", "shopify"]) {
+  for (const type of ["sales", "stock", "loyalty", "store_survey", "shopify", "kol_sheet"]) {
     const mine = (runs ?? []).filter((r) => r.sync_type === type);
     const ok = mine.find((r) => r.status === "success");
     const last = mine[0];
@@ -178,6 +178,9 @@ export async function GET(request: NextRequest) {
       "0051 November Meta spend": novMeta ? Number(novMeta.value) : false,
       "0052 November master sheet": geoRows === 62 && topAds === 12 && novHistoryRows === 2 ? true : { nationalityRows: geoRows, topAds, novemberAdsHistoryRows: novHistoryRows },
       "0053 duplicate ads history removed": duplicateHistoryRows === 0 ? true : { duplicateRows: duplicateHistoryRows },
+      "0054 KOL sheet sync": (await has("kols", "sheet_no"))
+        ? Boolean((await db.from("app_settings").select("key").eq("key", "kol_duplicates_removed_0054").abortSignal(fresh()).maybeSingle()).data)
+        : false,
     },
     lastSyncs,
     shopify: shopifyState
@@ -204,6 +207,10 @@ export async function GET(request: NextRequest) {
       budgetApprovers: m46 ? await countOf(rows("profiles").eq("can_approve_budget", true).abortSignal(fresh())) : null,
       activePartnerVenues: await countOf(rows("partner_venues").eq("active", true).abortSignal(fresh())),
       partnerVenuesWithLogo: await countOf(rows("partner_venues").not("logo", "is", null).abortSignal(fresh())),
+    },
+    kols: {
+      total: await countOf(rows("kols").abortSignal(fresh())),
+      fromSheet: (await has("kols", "sheet_no")) ? await countOf(rows("kols").not("sheet_no", "is", null).abortSignal(fresh())) : null,
     },
   });
 }

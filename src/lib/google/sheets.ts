@@ -25,7 +25,7 @@ async function get<T>(path: string, accessToken: string): Promise<T> {
     const body = await res.text().catch(() => "");
     if (res.status === 403 || res.status === 404)
       throw new Error(
-        `Google Sheets refused (HTTP ${res.status}): the account behind GOOGLE_SHEETS_REFRESH_TOKEN needs access to the responses sheet, and the Sheets API must be enabled. ${body.slice(0, 200)}`,
+        `Google Sheets refused (HTTP ${res.status}): the account behind GOOGLE_SHEETS_REFRESH_TOKEN needs access to this spreadsheet, and the Sheets API must be enabled. ${body.slice(0, 200)}`,
       );
     throw new Error(`Google Sheets request failed: HTTP ${res.status} ${body.slice(0, 300)}`);
   }
@@ -47,4 +47,17 @@ export async function fetchFirstSheetValues(spreadsheetId: string): Promise<{ ti
     accessToken,
   );
   return { title, values: data.values ?? [] };
+}
+
+/** Every value on one named tab (unformatted, dates as serial numbers). */
+export async function fetchSheetTabValues(spreadsheetId: string, tab: string): Promise<unknown[][]> {
+  const refreshToken = process.env.GOOGLE_SHEETS_REFRESH_TOKEN;
+  if (!refreshToken) throw new Error("Google Sheets is not connected. Set GOOGLE_SHEETS_REFRESH_TOKEN (see README).");
+  const accessToken = await getGoogleAccessToken(refreshToken);
+  const range = encodeURIComponent(`'${tab.replace(/'/g, "''")}'`);
+  const data = await get<{ values?: unknown[][] }>(
+    `/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${range}?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER`,
+    accessToken,
+  );
+  return data.values ?? [];
 }

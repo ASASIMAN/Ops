@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createKolAction, updateKolStatusAction } from "./actions";
+import { createKolAction, syncKolsAction, updateKolStatusAction } from "./actions";
+import { kolSyncStatus, refreshKolsIfStale } from "@/lib/marketing/kol-sync";
 import { SubmitButton } from "@/components/ui/submit-button";
 
 export const dynamic = "force-dynamic";
@@ -13,10 +14,20 @@ const currencyFormatter = new Intl.NumberFormat("id-ID", {
   maximumFractionDigits: 0,
 });
 
+const SYNCED_AT = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Asia/Makassar",
+});
+
 interface Kol {
   id: number;
   name: string | null;
   social_handle: string | null;
+  tiktok: string | null;
+  sheet_no: number | null;
   category: string;
   status: string;
   scheduled_month: string | null;
@@ -24,7 +35,15 @@ interface Kol {
   opportunity_cost_raw: string | null;
 }
 
-export default async function KolsPage() {
+export default async function KolsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ synced?: string; added?: string; syncError?: string }>;
+}) {
+  const { synced, added, syncError } = await searchParams;
+  // Pull in the master sheet's KOL tab if the last sync is over 10 minutes old.
+  await refreshKolsIfStale();
+  const sync = await kolSyncStatus();
   const admin = createAdminClient();
 
   const [{ data: statusSetting }, { data: rows }, { data: budgetSetting }] =
@@ -33,14 +52,20 @@ export default async function KolsPage() {
       admin
         .from("kols")
         .select(
-          "id, name, social_handle, category, status, scheduled_month, opportunity_cost_idr, opportunity_cost_raw",
+          "id, name, social_handle, tiktok, sheet_no, category, status, scheduled_month, opportunity_cost_idr, opportunity_cost_raw",
         )
-        .order("scheduled_month", { ascending: false, nullsFirst: false }),
+        .order("scheduled_month", { ascending: false, nullsFirst: false })
+        // Read fresh: the sheet may have been synced earlier in this render.
+        .abortSignal(new AbortController().signal),
       admin.from("assumptions").select("value").eq("key", "monthly_kol_budget_idr").maybeSingle(),
     ]);
 
-  const statuses = (statusSetting?.value as string[] | undefined) ?? [];
   const kols = (rows ?? []) as Kol[];
+  // The settings' statuses, then any other status a record has (the sheet's
+  // own, e.g. "Pending Schedule") so no KOL drops off the board.
+  const settingStatuses = (statusSetting?.value as string[] | undefined) ?? [];
+  const statuses = [...settingStatuses, ...new Set(kols.map((k) => k.status).filter((s) => !settingStatuses.includes(s)))];
+  const onSheet = kols.filter((k) => k.sheet_no !== null).length;
   const monthlyBudget = budgetSetting?.value;
 
   const byStatus = statuses.map((status) => ({
@@ -74,6 +99,33 @@ export default async function KolsPage() {
         </Link>
       </div>
 
+      <div className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">
+        <p>
+          {onSheet} KOLs come from the master sheet&apos;s KOL tab - their name, links, category, status, dates, notes,
+          products and deliverables are edited in the sheet, and the app follows it (every morning, and whenever this
+          page is opened). {kols.length - onSheet} older records aren&apos;t on the tab and stay as they are here.
+          {sync.lastSuccess && ` Last synced ${SYNCED_AT.format(new Date(sync.lastSuccess))} (Bali).`}
+        </p>
+        {!sync.configured && (
+          <p className="mt-1 text-amber-700">Not syncing: the Google Sheets connection isn&apos;t set up (GOOGLE_SHEETS_REFRESH_TOKEN).</p>
+        )}
+        {synced && (
+          <p className="mt-1 text-emerald-700 dark:text-emerald-400">
+            Synced {synced} KOLs from the sheet{Number(added) > 0 ? `, ${added} new` : ""}.
+          </p>
+        )}
+        {(syncError || sync.lastError) && (
+          <p className="mt-1 text-red-700 dark:text-red-400">Last sync failed: {syncError ?? sync.lastError?.message}</p>
+        )}
+        {sync.configured && (
+          <form action={syncKolsAction} className="mt-2">
+            <SubmitButton className="as-btn as-btn-quiet as-btn-sm" pendingLabel="Syncing…">
+              Sync from sheet
+            </SubmitButton>
+          </form>
+        )}
+      </div>
+
       {months.length > 0 && (
         <div className="mt-4 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
           <h2 className="text-sm font-medium">Monthly KOL budget</h2>
@@ -104,7 +156,11 @@ export default async function KolsPage() {
       )}
 
       <details className="mt-4 rounded-lg border border-zinc-200 dark:border-zinc-800">
-        <summary className="cursor-pointer px-4 py-2 text-sm font-medium">New KOL</summary>
+        <summary className="cursor-pointer px-4 py-2 text-sm font-medium">New KOL (not on the sheet)</summary>
+        <p className="border-t border-zinc-200 px-4 pt-3 text-xs text-zinc-500 dark:border-zinc-800">
+          New KOLs belong on the master sheet&apos;s KOL tab - they appear here automatically. Use this only for one the sheet
+          won&apos;t list.
+        </p>
         <form
           action={createKolAction}
           className="grid grid-cols-2 gap-3 border-t border-zinc-200 p-4 dark:border-zinc-800 sm:grid-cols-4"
@@ -207,6 +263,21 @@ export default async function KolsPage() {
                     {k.category}
                     {k.scheduled_month && ` · ${k.scheduled_month.slice(0, 7)}`}
                   </div>
+                  <div className="mt-1 flex flex-wrap gap-x-2 text-xs">
+                    <span className={k.sheet_no !== null ? "text-emerald-700 dark:text-emerald-400" : "text-zinc-400"}>
+                      {k.sheet_no !== null ? `Sheet #${k.sheet_no}` : "Not on the sheet"}
+                    </span>
+                    {k.social_handle?.startsWith("http") && (
+                      <a href={k.social_handle} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+                        Instagram
+                      </a>
+                    )}
+                    {k.tiktok?.startsWith("http") && (
+                      <a href={k.tiktok} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+                        TikTok
+                      </a>
+                    )}
+                  </div>
                   {(k.opportunity_cost_idr || k.opportunity_cost_raw) && (
                     <div className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
                       {k.opportunity_cost_idr
@@ -214,6 +285,7 @@ export default async function KolsPage() {
                         : k.opportunity_cost_raw}
                     </div>
                   )}
+                  {k.sheet_no === null && (
                   <form action={updateKolStatusAction} className="mt-2 flex gap-1">
                     <input type="hidden" name="id" value={k.id} />
                     <select name="status" defaultValue={k.status} className="w-full rounded border border-zinc-300 px-1 py-0.5 text-xs dark:border-zinc-700 dark:bg-transparent">
@@ -225,6 +297,7 @@ export default async function KolsPage() {
                       Save
                     </SubmitButton>
                   </form>
+                  )}
                 </div>
               ))}
             </div>
