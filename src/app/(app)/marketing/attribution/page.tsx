@@ -3,6 +3,8 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { refreshSurveyIfStale, surveySyncStatus } from "@/lib/marketing/survey-sync";
 import { fetchWalkinRows } from "@/lib/marketing/walkins";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { nationalitySplit, sourceShare } from "@/lib/marketing/source-share";
+import { BarList } from "@/components/ui/charts";
 import { syncSurveyAction } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -153,27 +155,16 @@ export default async function AttributionPage({
 
   const chart = months.length > 1 ? buildLineChart(months) : null;
 
-  // Average mix across all months with data - same method the source
-  // sheet's own "Avg Visits/Month" % share uses (mean ignores months
-  // where that channel wasn't tracked, not treated as zero).
-  const mix = CHANNEL_ORDER.map((metric) => {
-    const values = months.map((m) => m.metrics[metric]).filter((v) => v !== undefined) as number[];
-    const avg = values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
-    return { metric, label: CHANNEL_LABELS[metric], avg };
-  }).filter((c) => c.avg > 0);
-  const mixTotal = mix.reduce((sum, c) => sum + c.avg, 0);
-  const sortedMix = mix.slice().sort((a, b) => b.avg - a.avg);
-  const pieSlices = sortedMix.reduce<
-    { metric: string; label: string; avg: number; pct: number; start: number; end: number }[]
-  >((acc, c) => {
-    const pct = mixTotal ? (c.avg / mixTotal) * 100 : 0;
-    const start = acc.length ? acc[acc.length - 1].end : 0;
-    acc.push({ ...c, pct, start, end: start + pct });
-    return acc;
-  }, []);
-  const conicStops = pieSlices
-    .map((s) => `var(--wc-${s.metric}) ${s.start.toFixed(2)}% ${s.end.toFixed(2)}%`)
-    .join(", ");
+  // Where customers found us, all time - the master sheet's Source tab
+  // method (cumulative over complete months; average over months with data).
+  const share = sourceShare(months, { before: thisMonth });
+  const shareSpan =
+    share.from && share.to
+      ? `${MONTH_LABEL.format(new Date(share.from + "T00:00:00Z"))} – ${MONTH_LABEL.format(new Date(share.to + "T00:00:00Z"))}`
+      : null;
+  const nationality = nationalitySplit(geoRows ?? [], 12);
+  const fmtN = (v: number) => v.toLocaleString("en-US");
+  const fmtPct = (v: number, digits: number) => `${(v * 100).toFixed(digits)}%`;
 
   const colorVarStyle = Object.fromEntries(
     Object.entries(CHANNEL_COLORS).map(([metric, c]) => [`--wc-${metric}`, c.light]),
@@ -363,30 +354,55 @@ export default async function AttributionPage({
             </div>
           )}
 
-          {pieSlices.length > 0 && (
-            <div className={`mt-8 ${colorVarDarkClasses}`} style={colorVarStyle}>
-              <h2 className="text-lg font-medium">Channel mix (average across all months)</h2>
-              <div className="mt-3 flex flex-wrap items-center gap-6">
-                <div
-                  className="h-40 w-40 shrink-0 rounded-full"
-                  style={{ background: `conic-gradient(${conicStops})` }}
-                  role="img"
-                  aria-label="Average walk-in attribution mix by channel"
+          {share.total > 0 && (
+            <div className="mt-8">
+              <h2 className="text-lg font-medium">Source share</h2>
+              <p className="mt-1 text-xs text-zinc-500">
+                {shareSpan} · {share.months} complete months · {fmtN(share.total)} visits. Worked out the same way as the
+                master sheet&apos;s Source tab: each source&apos;s total over the whole period, and its average over the
+                months it was asked.
+              </p>
+              <div className="mt-3 rounded border border-zinc-200 dark:border-zinc-800">
+                <BarList
+                  rows={[...share.rows]
+                    .sort((a, b) => b.cumulative - a.cumulative)
+                    .map((r) => ({
+                      key: r.metric,
+                      label: r.label,
+                      value: r.cumulative,
+                      valueText: fmtPct(r.share, 2),
+                      aside: `${fmtN(r.cumulative)} visits`,
+                    }))}
                 />
-                <ul className="space-y-1 text-sm">
-                  {pieSlices.map((s) => (
-                    <li key={s.metric} className="flex items-center gap-2">
-                      <span
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: `var(--wc-${s.metric})` }}
-                      />
-                      <span className="text-zinc-600 dark:text-zinc-400">{s.label}</span>
-                      <span className="text-zinc-400">
-                        {s.pct.toFixed(1)}% ({s.avg.toFixed(1)} avg/mo)
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+              </div>
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full text-sm tabular-nums">
+                  <thead>
+                    <tr className="text-left text-xs text-zinc-500">
+                      <th className="px-3 py-2 font-normal">Source</th>
+                      <th className="px-3 py-2 text-right font-normal">Cumulative</th>
+                      <th className="px-3 py-2 text-right font-normal">% share</th>
+                      <th className="px-3 py-2 text-right font-normal">Avg visits / month</th>
+                      <th className="px-3 py-2 text-right font-normal">Months with data</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {share.rows.map((r) => (
+                      <tr key={r.metric} className="border-t border-zinc-100 dark:border-zinc-800">
+                        <td className="px-3 py-2">{r.label}</td>
+                        <td className="px-3 py-2 text-right">{fmtN(r.cumulative)}</td>
+                        <td className="px-3 py-2 text-right">{fmtPct(r.share, 2)}</td>
+                        <td className="px-3 py-2 text-right">{r.avgPerMonth === null ? "No data" : r.avgPerMonth.toFixed(1)}</td>
+                        <td className="px-3 py-2 text-right">{r.monthsWithData}</td>
+                      </tr>
+                    ))}
+                    <tr className="border-t border-zinc-300 font-medium dark:border-zinc-700">
+                      <td className="px-3 py-2">Total</td>
+                      <td className="px-3 py-2 text-right">{fmtN(share.total)}</td>
+                      <td colSpan={3} />
+                    </tr>
+                  </tbody>
+                </table>
               </div>
             </div>
           )}
@@ -452,33 +468,64 @@ export default async function AttributionPage({
         </>
       )}
 
-      {geoRows && geoRows.length > 0 && (
+      {nationality.total > 0 && (
         <div className="mt-10">
-          <h2 className="text-lg font-medium">Visitor geography</h2>
+          <h2 className="text-lg font-medium">Nationality</h2>
           <p className="mt-1 text-xs text-zinc-500">
-            A point-in-time snapshot, not tied to a specific month - the source doesn&apos;t say
-            what period it covers.
+            All time, from the master sheet&apos;s Source tab · {nationality.all.length} countries ·{" "}
+            {fmtN(nationality.total)} visitors. &ldquo;Live in Bali&rdquo; is the count from before the in-store form asked
+            nationality and where customers are based as two questions; since November 2026 residents are counted under
+            their nationality, so it no longer grows.
           </p>
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="text-xs text-zinc-500">
-                  <th className="px-3 py-2">Location</th>
-                  <th className="px-3 py-2 text-right">Approx. visitors</th>
-                  <th className="px-3 py-2 text-right">Share</th>
-                </tr>
-              </thead>
-              <tbody>
-                {geoRows.map((g) => (
-                  <tr key={g.location} className="border-t border-zinc-100 dark:border-zinc-800">
-                    <td className="px-3 py-2">{g.location}</td>
-                    <td className="px-3 py-2 text-right">{g.approx_visitors}</td>
-                    <td className="px-3 py-2 text-right">{g.pct_share}%</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="mt-3 rounded border border-zinc-200 dark:border-zinc-800">
+            <BarList
+              rows={[
+                ...nationality.top.map((r) => ({
+                  key: r.location,
+                  label: r.location,
+                  value: r.visitors,
+                  valueText: fmtPct(r.share, 1),
+                  aside: fmtN(r.visitors),
+                })),
+                ...(nationality.other
+                  ? [
+                      {
+                        key: "other",
+                        label: `Other (${nationality.other.locations} more countries)`,
+                        value: nationality.other.visitors,
+                        valueText: fmtPct(nationality.other.share, 1),
+                        aside: fmtN(nationality.other.visitors),
+                      },
+                    ]
+                  : []),
+              ]}
+            />
           </div>
+          <details className="mt-3">
+            <summary className="cursor-pointer text-sm text-zinc-600 dark:text-zinc-400">
+              All {nationality.all.length} countries
+            </summary>
+            <div className="mt-2 overflow-x-auto">
+              <table className="w-full text-left text-sm tabular-nums">
+                <thead>
+                  <tr className="text-xs text-zinc-500">
+                    <th className="px-3 py-2 font-normal">Nationality / location</th>
+                    <th className="px-3 py-2 text-right font-normal">Approx. visitors</th>
+                    <th className="px-3 py-2 text-right font-normal">Share</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {nationality.all.map((g) => (
+                    <tr key={g.location} className="border-t border-zinc-100 dark:border-zinc-800">
+                      <td className="px-3 py-2">{g.location}</td>
+                      <td className="px-3 py-2 text-right">{fmtN(g.visitors)}</td>
+                      <td className="px-3 py-2 text-right">{fmtPct(g.share, 1)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
         </div>
       )}
     </div>
