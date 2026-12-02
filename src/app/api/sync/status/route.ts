@@ -3,6 +3,7 @@ import { cronUnauthorized } from "@/lib/cron-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { surveyConfigured } from "@/lib/marketing/survey-sync";
 import { shopifyConfigured } from "@/lib/shopify/sync";
+import { countsAsOnline } from "@/lib/shopify/orders";
 
 export const dynamic = "force-dynamic";
 
@@ -79,6 +80,25 @@ export async function GET(request: NextRequest) {
   const months: Record<string, Record<string, number>> = {};
   for (const r of shopifyMonths ?? []) (months[r.date] ??= {})[r.metric] = Number(r.value);
 
+  // Where each month's Shopify orders came from (sales channel), counted or not, to check against Shopify's own report.
+  const byChannel: Record<string, Record<string, { orders: number; netSales: number; counted: boolean }>> = {};
+  if (m50 && shopifyState?.covered_from) {
+    const { data: orders } = await db
+      .from("shopify_orders")
+      .select("local_date, source_name, test, cancelled_at, net_sales")
+      .gte("local_date", shopifyState.covered_from)
+      .limit(5000)
+      .abortSignal(fresh());
+    for (const o of orders ?? []) {
+      const month = `${String(o.local_date).slice(0, 7)}-01`;
+      const counted = countsAsOnline(o);
+      const key = `${o.source_name ?? "unknown"}${o.test ? " (test)" : ""}${o.cancelled_at ? " (cancelled)" : ""}`;
+      const e = ((byChannel[month] ??= {})[key] ??= { orders: 0, netSales: 0, counted });
+      e.orders += 1;
+      e.netSales = Math.round((e.netSales + Number(o.net_sales)) * 100) / 100;
+    }
+  }
+
   const { data: lastImport } = await db
     .from("ad_imports")
     .select("filename, reporting_start, reporting_end, row_count, imported_at")
@@ -110,7 +130,7 @@ export async function GET(request: NextRequest) {
     },
     lastSyncs,
     shopify: shopifyState
-      ? { ...shopifyState, ordersStored: await countOf(rows("shopify_orders").abortSignal(fresh())), recentMonths: months }
+      ? { ...shopifyState, ordersStored: await countOf(rows("shopify_orders").abortSignal(fresh())), recentMonths: months, byChannel }
       : "not synced yet",
     form: m49 ? { responsesStored: await countOf(rows("store_survey_responses").abortSignal(fresh())), latestResponse: latestResponse?.submitted_local ?? null } : "table missing",
     metaAds: { latestImport: lastImport ?? null },
