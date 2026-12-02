@@ -134,7 +134,22 @@ export async function GET(request: NextRequest) {
       ? { ...shopifyState, ordersStored: await countOf(rows("shopify_orders").abortSignal(fresh())), recentMonths: months, byChannel }
       : "not synced yet",
     form: m49 ? { responsesStored: await countOf(rows("store_survey_responses").abortSignal(fresh())), latestResponse: latestResponse?.submitted_local ?? null } : "table missing",
-    metaAds: { latestImport: lastImport ?? null },
+    metaAds: {
+      latestImport: lastImport ?? null,
+      // Per-ad rows saved for the latest reporting periods (an import's log row can lag behind its data).
+      periods: Object.values(
+        ((await db.from("ad_performance_snapshots").select("reporting_start, reporting_end, amount_spent_idr").order("reporting_end", { ascending: false }).limit(200).abortSignal(fresh())).data ?? []).reduce(
+          (acc, r) => {
+            const k = `${r.reporting_start}..${r.reporting_end}`;
+            acc[k] ??= { period: k, ads: 0, spendIdr: 0 };
+            acc[k].ads += 1;
+            acc[k].spendIdr += Number(r.amount_spent_idr);
+            return acc;
+          },
+          {} as Record<string, { period: string; ads: number; spendIdr: number }>,
+        ),
+      ).slice(0, 4),
+    },
     appSetup: {
       budgetApprovers: m46 ? await countOf(rows("profiles").eq("can_approve_budget", true).abortSignal(fresh())) : null,
       activePartnerVenues: await countOf(rows("partner_venues").eq("active", true).abortSignal(fresh())),
