@@ -29,7 +29,10 @@ export async function getGoogleAccessToken(refreshToken: string): Promise<string
     );
   }
 
-  const res = await fetch("https://oauth2.googleapis.com/token", {
+  // GOOGLE_API_BASE_URL points every Google call at a stand-in server for
+  // local testing; unset (always, in production) it's Google itself.
+  const tokenUrl = process.env.GOOGLE_API_BASE_URL ? `${process.env.GOOGLE_API_BASE_URL}/token` : "https://oauth2.googleapis.com/token";
+  const res = await fetch(tokenUrl, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({

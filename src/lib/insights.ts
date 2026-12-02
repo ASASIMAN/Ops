@@ -1,3 +1,4 @@
+import { fetchWalkinRows } from "@/lib/marketing/walkins";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export interface Insight {
@@ -51,11 +52,8 @@ export async function getInsights(): Promise<InsightsResult> {
     admin.from("assumptions").select("key, value"),
     admin.from("content_calendar").select("id, post_date, production_status, pillar"),
     admin.from("kols").select("id, name, social_handle, status, opportunity_cost_idr"),
-    admin
-      .from("facts_daily")
-      .select("date, metric, value")
-      .eq("source", "visitor_attribution_sheet")
-      .order("date", { ascending: false }),
+    // Visitors sheet history + the live in-store form (form wins per month).
+    fetchWalkinRows(admin).then((data) => ({ data })),
   ]);
 
   const assumptions = new Map((assumptionRows ?? []).map((a) => [a.key, a.value]));
@@ -211,12 +209,15 @@ export async function getInsights(): Promise<InsightsResult> {
       walkin_friend_referral_count: "Friend referral",
       walkin_chatgpt_count: "ChatGPT",
       walkin_wa_business_count: "WA Business",
+      walkin_other_count: "Other",
     };
     const channels = Object.entries(channelLabels)
       .map(([metric, label]) => ({ label, count: m[metric] }))
       .filter((c) => c.count !== undefined)
       .sort((a, b) => b.count - a.count);
-    if (channels.length > 0) {
+    // The in-store form fills months as they go, so the latest month can have
+    // only a few answers - and a "top source" of 0 visits says nothing.
+    if (channels.length > 0 && channels[0].count > 0) {
       const top = channels[0];
       const total = m.walkin_total_count;
       const pct = total ? Math.round((top.count / total) * 100) : undefined;

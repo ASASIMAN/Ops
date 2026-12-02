@@ -881,6 +881,42 @@ it now also brings in stock arrival dates and cost prices
 (`stock_lot_ages`, `products.cost_price`). Neither is fatal: if Odoo doesn't
 expose them to the API user, the page says "No data" rather than guessing.
 
+## In-store survey ("How did you find us?" form)
+
+Staff log each customer in the Google Form "How did you find us? form"; its
+answers land in the linked sheet "How did you find us? form (Responses)".
+The app reads that sheet (`src/lib/marketing/survey-sync.ts`) and:
+
+- keeps every response in `store_survey_responses` (store, country, first
+  purchase or not, how they found us, what they bought, membership sign-up,
+  notes), replaced on each sync so edits and deletions come through;
+- writes monthly counts per channel to `facts_daily` under source
+  `store_survey_form`, in the same `walkin_*_count` metrics the Visitors
+  sheet tally used. Answers are matched to channels by their words
+  (`channelFor` in `src/lib/marketing/survey.ts`): "Existing customer
+  recommendation" counts as a referral, typed "member"/"regular cust" as
+  members, anything else as Other.
+
+Readers (`fetchWalkinRows` in `src/lib/marketing/walkins.ts` - the
+Attribution & Visitors page, Insights, the budget planner) use the form for
+any month it has responses and the hand-tallied Visitors sheet for earlier
+months, never both. Month-on-month changes aren't shown across the switch
+(the form surveys buyers, the tally counted everyone asked) or for the month
+in progress.
+
+When it syncs: every morning with the Google sync (`/api/sync/google`),
+whenever someone opens Marketing -> Attribution & visitors and the last sync
+is over 10 minutes old, and with "Sync form now" there (admin, marketing).
+
+Setup (once): in the Google Cloud project behind `GOOGLE_OAUTH_CLIENT_ID`,
+enable the **Google Sheets API**; then in the OAuth Playground (same "use
+your own OAuth credentials" setup as GA4) authorise
+`https://www.googleapis.com/auth/spreadsheets.readonly` as an account that
+can open the responses sheet, exchange the code, and set the refresh token
+as `GOOGLE_SHEETS_REFRESH_TOKEN` in Vercel. Apply
+`supabase/migrations/0049_store_survey.sql`. `STORE_SURVEY_SHEET_ID`
+overrides which sheet is read (defaults to the current responses sheet).
+
 ## How to update this each month
 
 1. **Odoo sales** sync automatically (daily cron) - no action needed

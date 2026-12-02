@@ -1,5 +1,9 @@
 import Link from "next/link";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { refreshSurveyIfStale, surveySyncStatus } from "@/lib/marketing/survey-sync";
+import { fetchWalkinRows } from "@/lib/marketing/walkins";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { syncSurveyAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -18,8 +22,16 @@ const CHANNEL_LABELS: Record<string, string> = {
   walkin_friend_referral_count: "Friend referral",
   walkin_chatgpt_count: "ChatGPT",
   walkin_wa_business_count: "WA Business",
+  walkin_other_count: "Other",
 };
 const CHANNEL_ORDER = Object.keys(CHANNEL_LABELS);
+const SYNCED_AT = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Asia/Makassar",
+});
 
 // Validated categorical palette (dataviz skill), fixed slot order - light/dark.
 const CHANNEL_COLORS: Record<string, { light: string; dark: string }> = {
@@ -31,6 +43,8 @@ const CHANNEL_COLORS: Record<string, { light: string; dark: string }> = {
   walkin_friend_referral_count: { light: "#008300", dark: "#008300" },
   walkin_chatgpt_count: { light: "#4a3aa7", dark: "#9085e9" },
   walkin_wa_business_count: { light: "#e34948", dark: "#e66767" },
+  // Not a ninth hue: anything the form's answers don't fit folds into a neutral grey.
+  walkin_other_count: { light: "#8a8a8a", dark: "#9a9a9a" },
 };
 
 interface MonthData {
@@ -90,32 +104,42 @@ function buildLineChart(months: MonthData[]) {
 export default async function AttributionPage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string }>;
+  searchParams: Promise<{ month?: string; synced?: string; skipped?: string; syncError?: string }>;
 }) {
-  const { month: monthParam } = await searchParams;
+  const { month: monthParam, synced, skipped, syncError } = await searchParams;
   const admin = createAdminClient();
 
-  const [{ data: rows }, { data: geoRows }] = await Promise.all([
-    admin
-      .from("facts_daily")
-      .select("date, metric, value")
-      .eq("source", "visitor_attribution_sheet")
-      .order("date", { ascending: true }),
+  // Pull in responses entered since the last sync (at most every 10 minutes).
+  await refreshSurveyIfStale();
+
+  const [rows, { data: geoRows }, sync] = await Promise.all([
+    fetchWalkinRows(admin),
     admin
       .from("visitor_geography")
       .select("location, approx_visitors, pct_share")
       .order("approx_visitors", { ascending: false }),
+    surveySyncStatus(),
   ]);
+  const formMonths = new Set(rows.filter((r) => r.source === "form").map((r) => r.date));
+  const firstFormMonth = [...formMonths].sort()[0];
 
   const byMonth = new Map<string, MonthData>();
-  for (const row of rows ?? []) {
+  for (const row of rows) {
     if (!byMonth.has(row.date)) byMonth.set(row.date, { date: row.date, metrics: {} });
     byMonth.get(row.date)!.metrics[row.metric] = Number(row.value);
   }
   const months = Array.from(byMonth.values()).sort((a, b) => a.date.localeCompare(b.date));
   const selected = months.find((m) => m.date === monthParam) ?? months[months.length - 1];
   const selectedIndex = months.findIndex((m) => m.date === selected?.date);
-  const prior = selectedIndex > 0 ? months[selectedIndex - 1] : undefined;
+  const previous = selectedIndex > 0 ? months[selectedIndex - 1] : undefined;
+  // The form surveys buyers and the Visitors sheet counted everyone asked, so
+  // their totals aren't on the same scale - no month-on-month change across the switch.
+  const crossesSources = Boolean(previous && formMonths.has(previous.date) !== formMonths.has(selected?.date ?? ""));
+  // The form fills the current month as it goes - a part-month vs a full one would read as a collapse.
+  const now = new Date();
+  const thisMonth = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-01`;
+  const inProgress = selected?.date === thisMonth;
+  const prior = crossesSources || inProgress ? undefined : previous;
 
   const channels = selected
     ? CHANNEL_ORDER.map((metric) => ({
@@ -171,6 +195,43 @@ export default async function AttributionPage({
         derived from Meta or Google Maps data - there&apos;s no per-channel platform number yet
         to check this against (see the Insights page).
       </p>
+
+      <div className="mt-4 rounded border border-zinc-200 px-4 py-3 text-sm dark:border-zinc-800">
+        {sync.configured ? (
+          <p>
+            {firstFormMonth ? (
+              <>
+                From {MONTH_LABEL.format(new Date(firstFormMonth + "T00:00:00Z"))}: live from the in-store &ldquo;How did you find
+                us?&rdquo; form
+              </>
+            ) : (
+              <>The in-store &ldquo;How did you find us?&rdquo; form is connected (no answered responses yet)</>
+            )}
+            {sync.lastSuccess && <> - synced {SYNCED_AT.format(new Date(sync.lastSuccess))} (Bali)</>}. Earlier months: the
+            Visitors sheet tally.
+          </p>
+        ) : (
+          <p>
+            Months from the Visitors sheet tally. The in-store &ldquo;How did you find us?&rdquo; form isn&apos;t connected yet - set
+            GOOGLE_SHEETS_REFRESH_TOKEN (see README, &ldquo;In-store survey&rdquo;).
+          </p>
+        )}
+        {synced && (
+          <p className="mt-1 text-emerald-700 dark:text-emerald-400">
+            Synced {synced} responses{Number(skipped) > 0 ? ` (${skipped} unanswered rows skipped)` : ""}.
+          </p>
+        )}
+        {(syncError || sync.lastError) && (
+          <p className="mt-1 text-red-700 dark:text-red-400">Last sync failed: {syncError ?? sync.lastError?.message}</p>
+        )}
+        {sync.configured && (
+          <form action={syncSurveyAction} className="mt-2">
+            <SubmitButton className="as-btn as-btn-quiet as-btn-sm" pendingLabel="Syncing…">
+              Sync form now
+            </SubmitButton>
+          </form>
+        )}
+      </div>
 
       {months.length === 0 ? (
         <p className="mt-8 text-sm text-zinc-600 dark:text-zinc-400">No attribution data yet.</p>
@@ -334,7 +395,9 @@ export default async function AttributionPage({
             <h2 className="text-lg font-medium">
               {MONTH_LABEL.format(new Date(selected.date + "T00:00:00Z"))}
               {total !== undefined && (
-                <span className="ml-2 text-sm font-normal text-zinc-500">{total} total</span>
+                <span className="ml-2 text-sm font-normal text-zinc-500">
+                  {total} total · {formMonths.has(selected.date) ? "in-store form" : "Visitors sheet"}
+                </span>
               )}
             </h2>
             <div className="mt-3 space-y-2">
@@ -368,6 +431,17 @@ export default async function AttributionPage({
                 );
               })}
             </div>
+            {inProgress && !crossesSources && (
+              <p className="mt-3 text-xs text-zinc-500">
+                This month is still in progress - it&apos;s compared with last month once it&apos;s over.
+              </p>
+            )}
+            {crossesSources && (
+              <p className="mt-3 text-xs text-zinc-500">
+                No change vs last month shown: last month came from the Visitors sheet tally and this one from the in-store
+                form, which aren&apos;t counted the same way.
+              </p>
+            )}
             {CHANNEL_ORDER.some((metric) => selected.metrics[metric] === undefined) && (
               <p className="mt-3 text-xs text-zinc-500">
                 Some channels (ChatGPT, WA Business) weren&apos;t tracked as categories before

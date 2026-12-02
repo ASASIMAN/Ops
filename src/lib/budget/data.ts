@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { fetchWalkinRows } from "@/lib/marketing/walkins";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { fetchPeriodDemand, fetchStockLevels } from "@/lib/forecast/data";
@@ -160,25 +161,31 @@ async function pagedSelect<T>(build: (from: number, to: number) => PromiseLike<{
 }
 
 async function fetchMarketingRows(admin: SupabaseClient): Promise<MarketingMonthRow[]> {
-  const { rows } = await pagedSelect<{ id: number; date: string; metric: string; value: number }>((a, b) =>
-    admin
-      .from("facts_daily")
-      .select("id, date, metric, value")
-      .in("source", ["financials_sheet", "visitor_attribution_sheet"])
-      .in("metric", ["meta_ad_spend_idr", "walkin_instagram_count", "instore_sales_orders"])
-      .order("id")
-      .range(a, b),
-  );
+  const [{ rows }, walkins] = await Promise.all([
+    pagedSelect<{ id: number; date: string; metric: string; value: number }>((a, b) =>
+      admin
+        .from("facts_daily")
+        .select("id, date, metric, value")
+        .eq("source", "financials_sheet")
+        .in("metric", ["meta_ad_spend_idr", "instore_sales_orders"])
+        .order("id")
+        .range(a, b),
+    ),
+    // Instagram walk-ins: the Visitors sheet history, and the live in-store form from Nov 2026.
+    fetchWalkinRows(admin),
+  ]);
   const byMonth = new Map<string, MarketingMonthRow & { instore?: number }>();
+  const row = (date: string) => {
+    const month = `${date.slice(0, 7)}-01`;
+    const r = byMonth.get(month) ?? { month };
+    byMonth.set(month, r);
+    return r;
+  };
   for (const r of rows) {
-    const month = `${r.date.slice(0, 7)}-01`;
-    const row = byMonth.get(month) ?? { month };
-    const v = Number(r.value);
-    if (r.metric === "meta_ad_spend_idr") row.metaSpend = v;
-    if (r.metric === "walkin_instagram_count") row.igSales = v;
-    if (r.metric === "instore_sales_orders") row.instore = v;
-    byMonth.set(month, row);
+    if (r.metric === "meta_ad_spend_idr") row(r.date).metaSpend = Number(r.value);
+    if (r.metric === "instore_sales_orders") row(r.date).instore = Number(r.value);
   }
+  for (const r of walkins) if (r.metric === "walkin_instagram_count") row(r.date).igSales = r.value;
   // Walk-ins from Instagram first; the Financials sheet's in-store sales from ads if the visitor count is missing.
   return [...byMonth.values()].map(({ instore, ...r }) => ({ ...r, igSales: r.igSales ?? instore }));
 }

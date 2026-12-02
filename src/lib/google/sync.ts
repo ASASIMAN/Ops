@@ -1,3 +1,4 @@
+import { runSurveySync, surveyConfigured } from "@/lib/marketing/survey-sync";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchGa4Daily } from "./ga4";
 import { fetchSearchConsoleDaily } from "./search-console";
@@ -21,9 +22,12 @@ export async function runGoogleSync(days: number) {
   let ga4Rows = 0;
   let gscRows = 0;
 
-  const [ga4Result, gscResult] = await Promise.allSettled([
+  // The in-store "How did you find us?" form rides along on the same daily
+  // cron - only once its Sheets token is set, so it can't fail this sync before then.
+  const [ga4Result, gscResult, surveyResult] = await Promise.allSettled([
     fetchGa4Daily(startDate, endDate),
     fetchSearchConsoleDaily(startDate, endDate),
+    surveyConfigured() ? runSurveySync() : Promise.resolve(null),
   ]);
 
   if (ga4Result.status === "fulfilled") {
@@ -58,9 +62,10 @@ export async function runGoogleSync(days: number) {
     gscRows = gscResult.value.length;
   }
 
-  const errors = [ga4Result, gscResult]
+  const errors = [ga4Result, gscResult, surveyResult]
     .filter((r): r is PromiseRejectedResult => r.status === "rejected")
     .map((r) => (r.reason instanceof Error ? r.reason.message : String(r.reason)));
+  const surveyResponses = surveyResult.status === "fulfilled" ? (surveyResult.value?.responses ?? null) : null;
 
-  return { ga4Rows, gscRows, errors };
+  return { ga4Rows, gscRows, surveyResponses, errors };
 }
