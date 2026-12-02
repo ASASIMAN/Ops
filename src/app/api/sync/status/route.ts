@@ -73,9 +73,9 @@ export async function GET(request: NextRequest) {
     .from("facts_daily")
     .select("date, metric, value")
     .eq("source", "shopify")
-    .in("metric", ["online_sales_idr", "orders_online"])
+    .in("metric", ["online_sales_idr", "orders_online", "online_concierge_sales_idr", "orders_online_concierge"])
     .order("date", { ascending: false })
-    .limit(8)
+    .limit(16)
     .abortSignal(fresh());
   const months: Record<string, Record<string, number>> = {};
   for (const r of shopifyMonths ?? []) (months[r.date] ??= {})[r.metric] = Number(r.value);
