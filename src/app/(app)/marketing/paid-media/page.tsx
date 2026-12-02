@@ -133,12 +133,16 @@ export default async function PaidMediaPage({
 
   function summarize(group: Snapshot[]) {
     const spend = group.reduce((sum, s) => sum + Number(s.amount_spent_idr), 0);
-    const purchases = group.reduce((sum, s) => sum + Number(s.purchases ?? 0), 0);
+    // An export without a Purchases column leaves every ad's purchases empty:
+    // that's "no data", not 0 purchases.
+    const purchases = group.some((s) => s.purchases !== null)
+      ? group.reduce((sum, s) => sum + Number(s.purchases ?? 0), 0)
+      : null;
     const impressions = group.reduce((sum, s) => sum + Number(s.impressions), 0);
     return {
       spend,
       purchases,
-      cpa: purchases > 0 ? spend / purchases : null,
+      cpa: purchases ? spend / purchases : null,
       cpm: impressions > 0 ? (spend / impressions) * 1000 : null,
     };
   }
@@ -218,7 +222,7 @@ export default async function PaidMediaPage({
             {currencyFormatter.format(coldSummary.spend)}
           </div>
           <div className="text-sm text-zinc-500">
-            {coldSummary.purchases} purchases
+            {coldSummary.purchases === null ? "No purchase data" : `${coldSummary.purchases} purchases`}
             {coldSummary.cpa !== null &&
               ` · ${currencyFormatter.format(coldSummary.cpa)} CPA`}
           </div>
@@ -231,7 +235,7 @@ export default async function PaidMediaPage({
             {currencyFormatter.format(warmSummary.spend)}
           </div>
           <div className="text-sm text-zinc-500">
-            {warmSummary.purchases} purchases
+            {warmSummary.purchases === null ? "No purchase data" : `${warmSummary.purchases} purchases`}
             {warmSummary.cpa !== null &&
               ` · ${currencyFormatter.format(warmSummary.cpa)} CPA`}
           </div>

@@ -35,9 +35,10 @@ create table if not exists store_survey_responses (
 create index if not exists store_survey_responses_visit_date_idx on store_survey_responses (visit_date);
 alter table store_survey_responses enable row level security;
 
--- Syncs of the form are logged with the others.
+-- Syncs of the form are logged with the others. 'shopify' (0050) is in the
+-- list too, so running this again after 0050 doesn't trip over Shopify's runs.
 alter table sync_runs drop constraint if exists sync_runs_sync_type_check;
 alter table sync_runs add constraint sync_runs_sync_type_check
-  check (sync_type in ('sales', 'stock', 'loyalty', 'store_survey'));
+  check (sync_type in ('sales', 'stock', 'loyalty', 'store_survey', 'shopify'));
 
 notify pgrst, 'reload schema';
