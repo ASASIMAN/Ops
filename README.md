@@ -35,7 +35,7 @@ deployed environments.
 | `ODOO_API_KEY` | Generate under that user's profile → Account Security → New API Key |
 | `ODOO_COLOR_ATTRIBUTE_NAMES` | Optional, comma-separated. Which Odoo `product.attribute` names sync into `products.color` (case-insensitive). Defaults to `color,colour,colors,colours` - set this if your Odoo instance names that attribute something else (a different language, a house term), otherwise the Colour filter on `/operations` stays empty. |
 | `ODOO_SIZE_ATTRIBUTE_NAMES` | Optional, comma-separated. Same idea for `products.size`. Defaults to `size,sizes`. |
-| `CRON_SECRET` | Any random string. Authorizes calls to `/api/sync/odoo` — Vercel sends this automatically on its own scheduled cron requests once the var is set. |
+| `CRON_SECRET` | Any random string, set for **Production**. Authorizes the daily syncs (`/api/sync/odoo`, `/api/sync/google`) — Vercel sends it automatically on its own scheduled cron requests once the var is set. Without it every scheduled sync is refused; a refused call says why (not set on the deployment / no token / wrong token). |
 | `SETUP_SECRET` | Any random string. Gates the one-time `/setup` page that creates the first admin login. |
 
 ### Deploying (Vercel)
