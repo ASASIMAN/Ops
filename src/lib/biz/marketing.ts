@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { fetchShopifyMonths, mergeShopify } from "@/lib/shopify/months";
 
 /**
  * The monthly marketing record the Financials and Unit Economics sheets
@@ -33,6 +34,8 @@ export async function fetchMarketingMonths(admin: SupabaseClient): Promise<Marke
     }
     if (data.length < PAGE) break;
   }
+  // Online sales from Shopify for every month it covers (replacing the hand-entered figure).
+  mergeShopify(byMonth, await fetchShopifyMonths(admin), (month) => ({ month, metrics: {} }));
   return [...byMonth.values()].sort((a, b) => a.month.localeCompare(b.month));
 }
 

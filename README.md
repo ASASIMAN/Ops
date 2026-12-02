@@ -917,6 +917,48 @@ as `GOOGLE_SHEETS_REFRESH_TOKEN` in Vercel. Apply
 `supabase/migrations/0049_store_survey.sql`. `STORE_SURVEY_SHEET_ID`
 overrides which sheet is read (defaults to the current responses sheet).
 
+## Shopify online sales
+
+Online sales and orders come straight from the studioasasi Shopify store
+(Admin GraphQL API, read-only - `src/lib/shopify/`), so they no longer have
+to be typed into the Financials sheet.
+
+- **Online sales = net sales**: line items after discounts and returns,
+  without shipping or tax (with tax-inclusive prices the items' share of tax
+  is taken out). Every channel except Shopify POS; test and cancelled orders
+  don't count. Months by order date in the shop's time zone. A return comes
+  off its order's month (Shopify's own report books it in the month of the
+  return), so a month can differ slightly from Shopify while returns come in.
+- Orders and their items are kept in `shopify_orders` / `shopify_order_lines`;
+  monthly `online_sales_idr`, `orders_online`, `aov_online_idr` go to
+  `facts_daily` under source `shopify`. `mergeShopify` puts them on the
+  dashboard, sales overview, marketing overview and financials for every
+  month Shopify fully covers; earlier months keep the hand-entered figures.
+  Financials marks Shopify months with ◆.
+- **History**: Shopify only shows an app the last 60 days of orders unless
+  it has the `read_all_orders` permission. Without it, the app covers from
+  the first full month inside those 60 days and builds up from there; with
+  it, it reads everything back to Dec 2024 (in batches - progress is saved
+  after every page, and each sync carries on).
+- **When it syncs**: every morning with the Google sync (`/api/sync/google`),
+  when Marketing or Financials is opened more than 15 minutes after the last
+  sync, and with "Sync Shopify now" on Data Import (admin, marketing).
+
+Setup:
+
+1. Create an app for the store with the **read_orders** permission (and
+   **read_all_orders** if Shopify offers it, for history beyond 60 days) and
+   install it on the studioasasi store. Either:
+   - a custom app in the Shopify admin (Settings -> Apps and sales channels
+     -> Develop apps): copy its Admin API access token into
+     `SHOPIFY_ADMIN_TOKEN`; or
+   - an app in Shopify's Dev Dashboard: copy its client ID and secret into
+     `SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET` (the app exchanges them
+     for short-lived tokens itself).
+2. `SHOPIFY_STORE_DOMAIN` only if the store isn't `studioasasi.myshopify.com`.
+3. Apply `supabase/migrations/0050_shopify_orders.sql`, redeploy, and press
+   "Sync Shopify now" on Data Import (again if it says more are waiting).
+
 ## How to update this each month
 
 1. **Odoo sales** sync automatically (daily cron) - no action needed

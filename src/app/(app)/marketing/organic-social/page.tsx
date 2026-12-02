@@ -120,8 +120,8 @@ export default async function OrganicSocialPage() {
           </div>
           <p className="mt-1 text-xs text-zinc-500">
             Not confirmed to be literally GA4 - the report doesn&apos;t say
-            what feeds this. Shopify revenue/orders aren&apos;t shown at
-            all: no Shopify export or API access has been provided.
+            what feeds this. Online sales and orders are on Financials
+            (from Shopify once it&apos;s connected on Data Import).
           </p>
         </>
       )}

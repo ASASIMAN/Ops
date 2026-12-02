@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { fetchShopifyMonths, mergeShopify } from "@/lib/shopify/months";
+import { refreshShopifyIfStale, shopifyStatus } from "@/lib/shopify/sync";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { updateAssumptionAction } from "./actions";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -33,7 +35,8 @@ function fmtNum(v: number | undefined) {
 export default async function FinancialsPage() {
   const supabase = createAdminClient();
 
-  const [{ data: factRows }, { data: assumptionRows }, { data: kolRows }] =
+  await refreshShopifyIfStale();
+  const [{ data: factRows }, { data: assumptionRows }, { data: kolRows }, shopifyMonths, shopify] =
     await Promise.all([
       supabase
         .from("facts_daily")
@@ -45,6 +48,8 @@ export default async function FinancialsPage() {
         .from("kols")
         .select("scheduled_month, opportunity_cost_idr")
         .not("scheduled_month", "is", null),
+      fetchShopifyMonths(supabase),
+      shopifyStatus(supabase),
     ]);
 
   const byMonth = new Map<string, MonthMetrics>();
@@ -52,6 +57,9 @@ export default async function FinancialsPage() {
     if (!byMonth.has(row.date)) byMonth.set(row.date, { date: row.date, metrics: {} });
     byMonth.get(row.date)!.metrics[row.metric] = Number(row.value);
   }
+
+  // Online sales and orders from Shopify for every month it covers.
+  mergeShopify(byMonth, shopifyMonths, (date) => ({ date, metrics: {} }));
 
   // Auto-rolled from the KOL CRM (build order step 7), per the brief -
   // only counts entries with a numeric opportunity_cost_idr, since most
@@ -115,6 +123,26 @@ export default async function FinancialsPage() {
       <h1 className="text-2xl font-semibold tracking-tight">Financials</h1>
       <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
         Monthly P&amp;L from the Financials sheet export.
+      </p>
+      <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+        {shopify.configured && shopify.coveredFrom ? (
+          <>
+            Online sales and orders: straight from Shopify (net sales, every channel except Shopify POS) from{" "}
+            {new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(shopify.coveredFrom + "T00:00:00Z"))}
+            {shopify.lastSuccess &&
+              `, synced ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Makassar" }).format(new Date(shopify.lastSuccess))} (Bali)`}
+            ; earlier months as entered in the sheet. Marked ◆.
+          </>
+        ) : (
+          <>
+            Online sales are as entered in the sheet -{" "}
+            <Link href="/marketing/import" className="underline underline-offset-2">
+              connect Shopify
+            </Link>{" "}
+            to fill them in automatically.
+          </>
+        )}
+        {shopify.lastError && <span className="text-red-700 dark:text-red-400"> Last Shopify sync failed: {shopify.lastError.message}</span>}
       </p>
 
       <div className="mt-6 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
@@ -205,6 +233,7 @@ export default async function FinancialsPage() {
                   </td>
                   <td className="px-3 py-2 text-right">
                     {fmtIdr(m.metrics.online_sales_idr)}
+                    {m.metrics.online_from_shopify ? <span title="From Shopify" className="ml-1 text-zinc-400">◆</span> : null}
                   </td>
                   <td className="px-3 py-2 text-right">
                     {fmtIdr(m.metrics.meta_ad_spend_idr)}

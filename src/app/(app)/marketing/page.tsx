@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { fetchShopifyMonths, mergeShopify } from "@/lib/shopify/months";
+import { refreshShopifyIfStale } from "@/lib/shopify/sync";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getInsights } from "@/lib/insights";
 import { forecast, type Period } from "@/lib/forecast/engine";
@@ -234,7 +236,9 @@ export default async function MarketingOverviewPage({
   const isSimple = view === "simple";
   const supabase = createAdminClient();
 
-  const [{ data: factRows }, { data: ecomRows }, { active: attentionItems, good: goodItems }, arrivalRows] =
+  // Pull in online orders since the last Shopify sync (at most every 15 minutes).
+  await refreshShopifyIfStale();
+  const [{ data: factRows }, { data: ecomRows }, { active: attentionItems, good: goodItems }, arrivalRows, shopifyMonths] =
     await Promise.all([
       supabase
         .from("facts_daily")
@@ -248,6 +252,7 @@ export default async function MarketingOverviewPage({
         .order("date", { ascending: true }),
       getInsights(),
       fetchArrivals(supabase),
+      fetchShopifyMonths(supabase),
     ]);
 
   const byMonth = new Map<string, MonthMetrics>();
@@ -255,6 +260,9 @@ export default async function MarketingOverviewPage({
     if (!byMonth.has(row.date)) byMonth.set(row.date, { date: row.date, metrics: {} });
     byMonth.get(row.date)!.metrics[row.metric] = Number(row.value);
   }
+  // Online sales from Shopify for every month it covers. The month in progress
+  // isn't added on its own, so the page still opens on the last full month.
+  mergeShopify(byMonth, shopifyMonths, (date) => ({ date, metrics: {} }), { includeCurrentMonth: false });
   const months = Array.from(byMonth.values()).sort((a, b) =>
     a.date.localeCompare(b.date),
   );

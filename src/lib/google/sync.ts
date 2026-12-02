@@ -1,4 +1,5 @@
 import { runSurveySync, surveyConfigured } from "@/lib/marketing/survey-sync";
+import { runShopifySync, shopifyConfigured } from "@/lib/shopify/sync";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchGa4Daily } from "./ga4";
 import { fetchSearchConsoleDaily } from "./search-console";
@@ -24,10 +25,12 @@ export async function runGoogleSync(days: number) {
 
   // The in-store "How did you find us?" form rides along on the same daily
   // cron - only once its Sheets token is set, so it can't fail this sync before then.
-  const [ga4Result, gscResult, surveyResult] = await Promise.allSettled([
+  // Shopify online orders ride along too (once its token is set), inside the route's time limit.
+  const [ga4Result, gscResult, surveyResult, shopifyResult] = await Promise.allSettled([
     fetchGa4Daily(startDate, endDate),
     fetchSearchConsoleDaily(startDate, endDate),
     surveyConfigured() ? runSurveySync() : Promise.resolve(null),
+    shopifyConfigured() ? runShopifySync({ maxMs: 35_000 }) : Promise.resolve(null),
   ]);
 
   if (ga4Result.status === "fulfilled") {
@@ -62,10 +65,12 @@ export async function runGoogleSync(days: number) {
     gscRows = gscResult.value.length;
   }
 
-  const errors = [ga4Result, gscResult, surveyResult]
+  const errors = [ga4Result, gscResult, surveyResult, shopifyResult]
     .filter((r): r is PromiseRejectedResult => r.status === "rejected")
     .map((r) => (r.reason instanceof Error ? r.reason.message : String(r.reason)));
   const surveyResponses = surveyResult.status === "fulfilled" ? (surveyResult.value?.responses ?? null) : null;
 
-  return { ga4Rows, gscRows, surveyResponses, errors };
+  const shopifyOrders = shopifyResult.status === "fulfilled" ? (shopifyResult.value?.orders ?? null) : null;
+
+  return { ga4Rows, gscRows, surveyResponses, shopifyOrders, errors };
 }

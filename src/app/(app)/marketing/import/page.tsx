@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { importMetaAdsAction, syncGoogleNowAction } from "./actions";
+import { importMetaAdsAction, syncGoogleNowAction, syncShopifyNowAction } from "./actions";
+import { shopifyStatus } from "@/lib/shopify/sync";
 import { SubmitButton } from "@/components/ui/submit-button";
 
 export const dynamic = "force-dynamic";
@@ -11,9 +12,11 @@ export const maxDuration = 60;
 export default async function ImportPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; googleError?: string }>;
+  searchParams: Promise<{ error?: string; googleError?: string; shopifyError?: string; shopifyOrders?: string; shopifyMore?: string }>;
 }) {
-  const { error, googleError } = await searchParams;
+  const { error, googleError, shopifyError, shopifyOrders, shopifyMore } = await searchParams;
+  const shopify = await shopifyStatus();
+  const monthLabel = (d: string) => new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(d + "T00:00:00Z"));
 
   const supabase = createAdminClient();
   const [{ data: lastImport }, { data: lastOdooSync }, { data: lastGa4 }, { data: lastGsc }] =
@@ -101,8 +104,15 @@ export default async function ImportPage({
     },
     {
       name: "Shopify",
-      status: "not_connected",
-      detail: "Not connected - no export file or API access provided yet.",
+      status: shopify.configured && shopify.lastSuccess ? "connected" : "not_connected",
+      detail: !shopify.configured
+        ? "Not connected - set SHOPIFY_ADMIN_TOKEN (or SHOPIFY_CLIENT_ID + SHOPIFY_CLIENT_SECRET) in Vercel; see README \"Shopify online sales\"."
+        : !shopify.lastSuccess
+          ? "Set up - press \"Sync Shopify now\" below for the first sync."
+          : `Online sales and orders auto-synced from ${shopify.coveredFrom ? monthLabel(shopify.coveredFrom) : "-"}${
+              shopify.fullHistory ? " (full history)" : ""
+            }${shopify.backfilling ? " - still reading older orders; each sync carries on" : ""}.`,
+      href: "/marketing/financials",
     },
   ];
 
@@ -163,6 +173,28 @@ export default async function ImportPage({
       {googleError && (
         <p className="mt-2 rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
           {googleError}
+        </p>
+      )}
+
+      <h2 className="mt-8 text-lg font-medium">Shopify online sales</h2>
+      <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+        Syncs every morning and whenever Marketing or Financials is opened (at most every 15 minutes). Net sales, every
+        channel except Shopify POS, by order date. The first sync reads past orders in batches - press again if it says
+        there are more.
+      </p>
+      <form action={syncShopifyNowAction} className="mt-3">
+        <SubmitButton className="rounded border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900" pendingLabel="Syncing Shopify…">
+          Sync Shopify now
+        </SubmitButton>
+      </form>
+      {shopifyOrders && (
+        <p className="mt-2 rounded border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-400">
+          Read {shopifyOrders} orders from Shopify.{shopifyMore === "1" ? " More are waiting - press Sync again to carry on." : ""}
+        </p>
+      )}
+      {(shopifyError || shopify.lastError) && (
+        <p className="mt-2 rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400">
+          {shopifyError ?? shopify.lastError?.message}
         </p>
       )}
 
