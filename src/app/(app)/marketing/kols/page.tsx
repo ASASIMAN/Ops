@@ -41,12 +41,16 @@ export default async function KolsPage({
   searchParams: Promise<{ synced?: string; added?: string; syncError?: string }>;
 }) {
   const { synced, added, syncError } = await searchParams;
-  // Pull in the master sheet's KOL tab if the last sync is over 10 minutes old.
-  await refreshKolsIfStale();
-  const sync = await kolSyncStatus();
   const admin = createAdminClient();
+  // Before 0054_kol_sheet_sync.sql is run the sync's columns don't exist yet:
+  // don't try to sync, and show the records as they are.
+  const { error: probeError } = await admin.from("kols").select("sheet_no").limit(1);
+  const needsMigration = Boolean(probeError);
+  // Pull in the master sheet's KOL tab if the last sync is over 10 minutes old.
+  if (!needsMigration) await refreshKolsIfStale();
+  const sync = await kolSyncStatus();
 
-  const [{ data: statusSetting }, { data: rows }, { data: budgetSetting }] =
+  const [{ data: statusSetting }, { data: syncedRows, error: rowsError }, { data: budgetSetting }] =
     await Promise.all([
       admin.from("app_settings").select("value").eq("key", "kol_statuses").maybeSingle(),
       admin
@@ -60,6 +64,14 @@ export default async function KolsPage({
       admin.from("assumptions").select("value").eq("key", "monthly_kol_budget_idr").maybeSingle(),
     ]);
 
+  const rows = needsMigration || rowsError
+    ? (
+        await admin
+          .from("kols")
+          .select("id, name, social_handle, category, status, scheduled_month, opportunity_cost_idr, opportunity_cost_raw")
+          .order("scheduled_month", { ascending: false, nullsFirst: false })
+      ).data?.map((k) => ({ ...k, tiktok: null, sheet_no: null }))
+    : syncedRows;
   const kols = (rows ?? []) as Kol[];
   // The settings' statuses, then any other status a record has (the sheet's
   // own, e.g. "Pending Schedule") so no KOL drops off the board.
@@ -106,6 +118,11 @@ export default async function KolsPage({
           page is opened). {kols.length - onSheet} older records aren&apos;t on the tab and stay as they are here.
           {sync.lastSuccess && ` Last synced ${SYNCED_AT.format(new Date(sync.lastSuccess))} (Bali).`}
         </p>
+        {needsMigration && (
+          <p className="mt-1 text-amber-700">
+            Not syncing yet: run supabase/migrations/0054_kol_sheet_sync.sql in Supabase (SQL Editor) first.
+          </p>
+        )}
         {!sync.configured && (
           <p className="mt-1 text-amber-700">Not syncing: the Google Sheets connection isn&apos;t set up (GOOGLE_SHEETS_REFRESH_TOKEN).</p>
         )}
@@ -117,7 +134,7 @@ export default async function KolsPage({
         {(syncError || sync.lastError) && (
           <p className="mt-1 text-red-700 dark:text-red-400">Last sync failed: {syncError ?? sync.lastError?.message}</p>
         )}
-        {sync.configured && (
+        {sync.configured && !needsMigration && (
           <form action={syncKolsAction} className="mt-2">
             <SubmitButton className="as-btn as-btn-quiet as-btn-sm" pendingLabel="Syncing…">
               Sync from sheet
