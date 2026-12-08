@@ -273,18 +273,24 @@ async function fetchProductFacets(
   supabase: ReturnType<typeof createAdminClient>,
 ): Promise<ProductFacetRow[]> {
   const PAGE = 1000;
-  const rows: ProductFacetRow[] = [];
-  for (let offset = 0; offset < 50 * PAGE; offset += PAGE) {
-    const { data, error } = await supabase
-      .from("products")
-      .select("name, color, size")
-      .order("id")
-      .range(offset, offset + PAGE - 1);
-    if (error || !data) break;
-    rows.push(...(data as ProductFacetRow[]));
-    if (data.length < PAGE) break;
-  }
-  return rows;
+  const MAX_PAGES = 50;
+  // One cheap count first, then every page at once - walking the pages one
+  // after another made this a chain of round trips on every page load.
+  const { count } = await supabase
+    .from("products")
+    .select("id", { count: "exact", head: true });
+  const pageCount = Math.min(Math.ceil((count ?? 0) / PAGE), MAX_PAGES);
+  const pages = await Promise.all(
+    Array.from({ length: pageCount }, async (_, i) => {
+      const { data } = await supabase
+        .from("products")
+        .select("name, color, size")
+        .order("id")
+        .range(i * PAGE, (i + 1) * PAGE - 1);
+      return (data ?? []) as ProductFacetRow[];
+    }),
+  );
+  return pages.flat();
 }
 
 function RollupUnavailable({ message }: { message: string }) {
@@ -373,12 +379,10 @@ export default async function DashboardPage({
   const returnToUrl = `/operations${returnTo.toString() ? `?${returnTo}` : ""}`;
 
   // products.variant_type only exists once migration 0022 has been run.
-  // Probe for it rather than letting every query on this page 400.
-  const { error: variantTypeProbeError } = await supabase
-    .from("products")
-    .select("variant_type")
-    .limit(1);
-  const hasVariantType = !variantTypeProbeError;
+  // Probe for it rather than letting every query on this page 400. It runs
+  // alongside the rollups below, not ahead of them.
+  const variantTypeProbe = (async () =>
+    supabase.from("products").select("variant_type").limit(1))();
 
   const filterArgs = {
     p_store_ids: storeIds.length ? storeIds : null,
@@ -390,18 +394,7 @@ export default async function DashboardPage({
   const rollupArgs = { p_from: fromIso, p_to: toIso, ...filterArgs };
   const prevRollupArgs = { p_from: prevFromIso, p_to: prevToIso, ...filterArgs };
 
-  const [
-    { data: stores },
-    productFacetRows,
-    { data: lastSync },
-    totalsResult,
-    dailyResult,
-    byStoreResult,
-    topProductsResult,
-    topVariantsResult,
-    prevTotalsResult,
-    prevDailyResult,
-  ] = await Promise.all([
+  const dataPromise = Promise.all([
     supabase.from("stores").select("id, name").order("name"),
     fetchProductFacets(supabase),
     supabase
@@ -430,38 +423,11 @@ export default async function DashboardPage({
     rollup<TotalsRow>(supabase.rpc("ops_sales_totals", prevRollupArgs)),
     rollup<DailyRow>(supabase.rpc("ops_sales_daily", prevRollupArgs)),
   ]);
+  // Nothing awaits this until the probe below resolves; make sure an early
+  // failure isn't reported as unhandled while that happens.
+  dataPromise.catch(() => {});
 
-  const selectableStores = buildStoreGroups(
-    (stores ?? []).filter(
-      (s) => !HIDDEN_STORE_NAMES.has(s.name.trim().toLowerCase()),
-    ),
-  );
-  // Every register (hidden ones too) -> its physical store, so the pie and
-  // the table fold an older and newer register together under one label.
-  const storeGroupByStoreId = new Map<number, { key: string; label: string }>();
-  for (const g of buildStoreGroups(stores ?? [])) {
-    for (const id of g.ids) storeGroupByStoreId.set(id, g);
-  }
-  // One entry per product family (Odoo product template - products.name is
-  // the template name, shared by all of its colour/size variants), with the
-  // colours and sizes that family actually comes in. Loyalty "Redeem ..."
-  // lines aren't merchandise, same exclusion as the Top products tables.
-  const familyMap = new Map<string, { colors: Set<string>; sizes: Set<string> }>();
-  for (const r of productFacetRows) {
-    if (!r.name || /^redeem/i.test(r.name)) continue;
-    let entry = familyMap.get(r.name);
-    if (!entry) {
-      entry = { colors: new Set(), sizes: new Set() };
-      familyMap.set(r.name, entry);
-    }
-    if (r.color) entry.colors.add(r.color);
-    if (r.size) entry.sizes.add(r.size);
-  }
-  const productFamilies: ProductFamily[] = Array.from(familyMap, ([name, f]) => ({
-    name,
-    colors: Array.from(f.colors).sort(),
-    sizes: Array.from(f.sizes).sort(),
-  })).sort((a, b) => a.name.localeCompare(b.name));
+  const hasVariantType = !(await variantTypeProbe).error;
 
   const productColumns = [
     "name",
@@ -497,7 +463,55 @@ export default async function DashboardPage({
     query = query.in("products.variant_type", types);
   if (productName) query = query.eq("products.name", productName);
 
-  const { data: rows, error } = await query;
+  // Fired now so it overlaps the rollups already in flight.
+  const linesPromise = (async () => query)();
+
+  const [
+    { data: stores },
+    productFacetRows,
+    { data: lastSync },
+    totalsResult,
+    dailyResult,
+    byStoreResult,
+    topProductsResult,
+    topVariantsResult,
+    prevTotalsResult,
+    prevDailyResult,
+  ] = await dataPromise;
+
+  const selectableStores = buildStoreGroups(
+    (stores ?? []).filter(
+      (s) => !HIDDEN_STORE_NAMES.has(s.name.trim().toLowerCase()),
+    ),
+  );
+  // Every register (hidden ones too) -> its physical store, so the pie and
+  // the table fold an older and newer register together under one label.
+  const storeGroupByStoreId = new Map<number, { key: string; label: string }>();
+  for (const g of buildStoreGroups(stores ?? [])) {
+    for (const id of g.ids) storeGroupByStoreId.set(id, g);
+  }
+  // One entry per product family (Odoo product template - products.name is
+  // the template name, shared by all of its colour/size variants), with the
+  // colours and sizes that family actually comes in. Loyalty "Redeem ..."
+  // lines aren't merchandise, same exclusion as the Top products tables.
+  const familyMap = new Map<string, { colors: Set<string>; sizes: Set<string> }>();
+  for (const r of productFacetRows) {
+    if (!r.name || /^redeem/i.test(r.name)) continue;
+    let entry = familyMap.get(r.name);
+    if (!entry) {
+      entry = { colors: new Set(), sizes: new Set() };
+      familyMap.set(r.name, entry);
+    }
+    if (r.color) entry.colors.add(r.color);
+    if (r.size) entry.sizes.add(r.size);
+  }
+  const productFamilies: ProductFamily[] = Array.from(familyMap, ([name, f]) => ({
+    name,
+    colors: Array.from(f.colors).sort(),
+    sizes: Array.from(f.sizes).sort(),
+  })).sort((a, b) => a.name.localeCompare(b.name));
+
+  const { data: rows, error } = await linesPromise;
 
   type Row = {
     id: number;
