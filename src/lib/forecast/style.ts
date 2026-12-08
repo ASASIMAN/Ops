@@ -88,17 +88,23 @@ export async function fetchStyleOptions(
   type Row = { id: number; odoo_template_id: number; name: string; available_in_pos?: boolean | null; odoo_active?: boolean | null };
   // Paged: the products table has one row per variant and can exceed the API's 1000-row page.
   const readAll = async (cols: string) => {
+    // Count first, then read every page at once (same order as one long read).
+    const { count, error: countError } = await supabase.from("products").select("id", { count: "exact", head: true });
+    if (countError) return null;
+    const pages = await Promise.all(
+      Array.from({ length: Math.ceil((count ?? 0) / 1000) }, async (_, i) =>
+        supabase
+          .from("products")
+          .select(cols)
+          .order("name")
+          .order("id")
+          .range(i * 1000, i * 1000 + 999),
+      ),
+    );
     const rows: Row[] = [];
-    for (let from = 0; ; from += 1000) {
-      const { data: page, error } = await supabase
-        .from("products")
-        .select(cols)
-        .order("name")
-        .order("id")
-        .range(from, from + 999);
+    for (const { data: page, error } of pages) {
       if (error) return null;
       rows.push(...((page ?? []) as unknown as Row[]));
-      if (!page || page.length < 1000) break;
     }
     return rows;
   };

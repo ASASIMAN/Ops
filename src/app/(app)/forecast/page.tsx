@@ -201,28 +201,6 @@ export default async function ForecastChartPage({
     );
   }
 
-  const aliases: AttributeAliasMap = await fetchAttributeAliases(supabase);
-  const merges = await fetchStyleMerges(supabase);
-  const { data: storeRows } = await supabase.from("stores").select("id, name").eq("active", true).order("name");
-  const HIDDEN_STORE_NAMES = new Set(["nsa"]);
-  const stores = (storeRows ?? []).filter((s) => !HIDDEN_STORE_NAMES.has(s.name.trim().toLowerCase()));
-
-  // Only products sold in the POS (Odoo's "Available in POS", not archived) - see fetchStyleOptions.
-  const styleOptions = await fetchStyleOptions(supabase, merges, { posOnly: true });
-  if (!styleOptions.length) {
-    return (
-      <div className="mx-auto max-w-3xl px-6 py-16">
-        <h1 className="text-2xl font-semibold tracking-tight">Forecast</h1>
-        <p className="mt-2 text-sm text-zinc-500">No products synced yet - run an Odoo sync on Operations first.</p>
-      </div>
-    );
-  }
-
-  const requestedStyle = resolveStyleByName(params.product, styleOptions);
-  const productNotFound = !!params.product && !requestedStyle;
-  const compareStyle = params.compareProduct ? resolveStyleByName(params.compareProduct, styleOptions) : null;
-  const compareNotFound = !!params.compareProduct && !compareStyle;
-
   const storeId = params.store && params.store !== "all" ? Number(params.store) : null;
   const storeIdsForSalesFilter = storeId ? [storeId] : null;
   const storeIdsForSales = storeIdsForSalesFilter;
@@ -248,6 +226,45 @@ export default async function ForecastChartPage({
   let allProductsRowsPromise: ReturnType<typeof fetchPeriodDemand> | null = null;
   const loadAllProductsRows = () =>
     (allProductsRowsPromise ??= fetchPeriodDemand(supabase, { from: allProductsFrom, to: currentMonthIso, bucket: "month", storeIds: storeIdsForSales }));
+
+
+  const defaultLeadTimeSettings: LeadTimeSettings = { lateEndBufferPct: 25, globalDefaultMinDays: 42, globalDefaultMaxDays: 56, measuredMinPoCount: 5, firstDeliveryOnly: false };
+  type EstimatesByProduct = Awaited<ReturnType<typeof fetchEstimatesByProduct>>;
+  type MeasuredByProduct = Awaited<ReturnType<typeof fetchMeasuredDeliveriesByProduct>>;
+
+  // Everything below that doesn't depend on another result is started
+  // together - this page used to wait for each query in turn, which made the
+  // number of database round trips, not any one query, the cost of a load.
+  if (!params.product) void loadAllProductsRows(); // needed to pick the default product, and nothing else decides that first
+  const [aliases, merges, { data: storeRows }, leadTimeSettings, estimatesByProduct] = await Promise.all([
+    fetchAttributeAliases(supabase) as Promise<AttributeAliasMap>,
+    fetchStyleMerges(supabase),
+    supabase.from("stores").select("id, name").eq("active", true).order("name"),
+    leadTimeSchemaOk ? fetchLeadTimeSettings(supabase) : Promise.resolve(defaultLeadTimeSettings),
+    leadTimeSchemaOk ? fetchEstimatesByProduct(supabase) : Promise.resolve(new Map() as EstimatesByProduct),
+  ]);
+  const HIDDEN_STORE_NAMES = new Set(["nsa"]);
+  const stores = (storeRows ?? []).filter((s) => !HIDDEN_STORE_NAMES.has(s.name.trim().toLowerCase()));
+
+  // Only products sold in the POS (Odoo's "Available in POS", not archived) - see fetchStyleOptions.
+  // (It also folds same-named styles into `merges`, so everything that reads `merges` runs after it.)
+  const [styleOptions, measuredByProduct] = await Promise.all([
+    fetchStyleOptions(supabase, merges, { posOnly: true }),
+    leadTimeSchemaOk ? fetchMeasuredDeliveriesByProduct(supabase, leadTimeSettings.firstDeliveryOnly) : Promise.resolve(new Map() as MeasuredByProduct),
+  ]);
+  if (!styleOptions.length) {
+    return (
+      <div className="mx-auto max-w-3xl px-6 py-16">
+        <h1 className="text-2xl font-semibold tracking-tight">Forecast</h1>
+        <p className="mt-2 text-sm text-zinc-500">No products synced yet - run an Odoo sync on Operations first.</p>
+      </div>
+    );
+  }
+
+  const requestedStyle = resolveStyleByName(params.product, styleOptions);
+  const productNotFound = !!params.product && !requestedStyle;
+  const compareStyle = params.compareProduct ? resolveStyleByName(params.compareProduct, styleOptions) : null;
+  const compareNotFound = !!params.compareProduct && !compareStyle;
 
   // No product chosen: open on the best seller in this window rather than the first name alphabetically (which may never have sold).
   let primaryStyle = requestedStyle ?? styleOptions[0];
@@ -277,13 +294,6 @@ export default async function ForecastChartPage({
     variants.filter(
       (v) => (!colorFilter || canonicalColor(v.color, aliases) === colorFilter) && (!sizeFilter || canonicalSize(v.size, aliases) === sizeFilter),
     );
-
-  const leadTimeSettings: LeadTimeSettings = leadTimeSchemaOk
-    ? await fetchLeadTimeSettings(supabase)
-    : { lateEndBufferPct: 25, globalDefaultMinDays: 42, globalDefaultMaxDays: 56, measuredMinPoCount: 5, firstDeliveryOnly: false };
-  const [estimatesByProduct, measuredByProduct] = leadTimeSchemaOk
-    ? await Promise.all([fetchEstimatesByProduct(supabase), fetchMeasuredDeliveriesByProduct(supabase, leadTimeSettings.firstDeliveryOnly)])
-    : [new Map(), new Map()];
 
   async function resolveLeadTime(templateId: number): Promise<{ productId: number | null; resolution: LeadTimeRange }> {
     const productId = leadTimeSchemaOk ? await fetchLinkedLeadTimeProductId(supabase, templateId, merges) : null;
@@ -317,7 +327,20 @@ export default async function ForecastChartPage({
     // subset, which would be a much sparser series) and then scaled down by
     // the trailing-mix share for the selected colour/size - same rule as
     // the PO grid's own allocation.
-    const styleRawSeries = await fetchStyleMonthlyNetUnits(supabase, styleProductIds, storeIdsForSales, historyFrom, currentMonthIso);
+    // Every fetch this series needs is independent of the others, so they go out together. With no colour/size filter the "displayed" and "full style" monthly series are the same query, so it's only run once.
+    const needsShares = !wholeProduct && !!(colorFilter || sizeFilter);
+    const sameProducts = filteredProductIds.length === styleProductIds.length;
+    const [styleRawSeries, filteredRawSeries, dailyThisMonth, stockout, shares, upliftFactors, { resolution: leadTimeResolution }] = await Promise.all([
+      fetchStyleMonthlyNetUnits(supabase, styleProductIds, storeIdsForSales, historyFrom, currentMonthIso),
+      sameProducts ? Promise.resolve(null) : fetchStyleMonthlyNetUnits(supabase, filteredProductIds, storeIdsForSales, historyFrom, currentMonthIso),
+      fetchStyleDailyNetUnits(supabase, filteredProductIds, storeIdsForSales, currentMonthIso, addDaysIso(todayIso, 1)),
+      poPlanningSchemaOk
+        ? fetchStockoutDays(supabase, filteredProductIds, historyFrom, currentMonthIso)
+        : Promise.resolve({ stockoutDays: [], earliestHistoryDate: null } as Awaited<ReturnType<typeof fetchStockoutDays>>),
+      needsShares ? fetchAllocationShares(supabase, variants, today.toISOString(), aliases) : Promise.resolve(null),
+      poPlanningSchemaOk ? fetchUpliftFactors(supabase, style.templateId, merges) : Promise.resolve([] as Awaited<ReturnType<typeof fetchUpliftFactors>>),
+      resolveLeadTime(style.templateId),
+    ]);
     // Fit from the product's first month with sales (months before it launched aren't zero-demand months) through the last full month, zero-filling gaps.
     const styleMonthlySeries = styleRawSeries.length ? fillMonths(styleRawSeries, styleRawSeries[0].date, currentMonthIso) : [];
     // The series ends at the last full month, so the first forecast step is the CURRENT month (shown on the chart as month-to-date + projection); one extra step keeps `forecastHorizonMonths` future months after it. Dates are set by calendar month here.
@@ -325,14 +348,12 @@ export default async function ForecastChartPage({
     const forecastResult: ForecastResult = { ...rawForecast, forecast: rawForecast.forecast.map((f, i) => ({ ...f, date: monthStart(today, i) })) };
 
     let drilldownFraction: number | null = 1;
-    if (!wholeProduct && (colorFilter || sizeFilter)) {
-      const shares = await fetchAllocationShares(supabase, variants, today.toISOString(), aliases);
+    if (shares) {
       const colorFrac = colorFilter ? shares.colorShare.get(colorFilter) : 1;
       const sizeFrac = sizeFilter ? shares.sizeShare.get(sizeFilter) : 1;
       drilldownFraction = colorFrac === undefined || sizeFrac === undefined ? null : colorFrac * sizeFrac;
     }
 
-    const upliftFactors = poPlanningSchemaOk ? await fetchUpliftFactors(supabase, style.templateId, merges) : [];
     // Months AFTER the current one.
     const upliftedForecast = forecastResult.forecast.slice(1).map((f) => {
       const totalFraction = upliftFactors.reduce((sum, factor) => sum + upliftOverlapFraction(f.date, factor) * (factor.upliftPct / 100), 0);
@@ -342,14 +363,11 @@ export default async function ForecastChartPage({
 
     // Displayed actual history IS scoped to the colour/size filter (real data, shown at whatever scope is selected).
     // Every month of the selected window is shown, 0 where nothing sold ("All" starts at the first month with sales).
-    const rawMonthlySeries = await fetchStyleMonthlyNetUnits(supabase, filteredProductIds, storeIdsForSales, historyFrom, currentMonthIso);
+    const rawMonthlySeries = filteredRawSeries ?? styleRawSeries;
     const monthlySeries = fillMonths(rawMonthlySeries, pastMonths === 0 ? (rawMonthlySeries[0]?.date ?? currentMonthIso) : historyFrom, currentMonthIso);
-    const dailyThisMonth = await fetchStyleDailyNetUnits(supabase, filteredProductIds, storeIdsForSales, currentMonthIso, addDaysIso(todayIso, 1));
     const mtd = computeMonthToDate(dailyThisMonth, today);
 
-    const { stockoutDays, earliestHistoryDate } = poPlanningSchemaOk
-      ? await fetchStockoutDays(supabase, filteredProductIds, historyFrom, currentMonthIso)
-      : { stockoutDays: [], earliestHistoryDate: null };
+    const { stockoutDays, earliestHistoryDate } = stockout;
     const stockoutDaysByMonth = new Map<string, number>();
     for (const d of stockoutDays) {
       const m = `${d.date.slice(0, 7)}-01`;
@@ -379,7 +397,6 @@ export default async function ForecastChartPage({
       backtestMape = points.length ? (points.reduce((a, b) => a + b, 0) / points.length) * 100 : null;
     }
 
-    const { resolution: leadTimeResolution } = await resolveLeadTime(style.templateId);
     const dailyForecastRate = (upliftedForecast[0]?.expected ?? 0) / 30;
 
     return {
@@ -400,16 +417,36 @@ export default async function ForecastChartPage({
     };
   }
 
-  const primarySeries = await buildSeries("primary", primaryStyle.name, primaryStyle, primaryVariants);
-  let compareSeries: SeriesData | null = null;
-  if (compareStyle && compareStyle.templateId !== primaryStyle.templateId) {
-    const compareVariants = await fetchStyleVariants(supabase, compareStyle.templateId, merges);
-    compareSeries = await buildSeries("compare", compareStyle.name, compareStyle, compareVariants);
-  }
+  // Per-store split for the stock tile, in this fixed order; store stock whose location isn't linked to one of these four lands in "Other".
+  const STOCK_STORES = [
+    { slug: "pererenan", label: "Pererenan" },
+    { slug: "canggu", label: "Canggu" },
+    { slug: "nusa-dua", label: "Nusa Dua" },
+    { slug: "ubud", label: "Ubud" },
+  ];
+  // Planner inputs only need the product and its lead-time link (both known by now), so they load while the series are being built.
+  const plannerFetches = Promise.all([
+    fetchStockLevels(supabase, primaryVariants.map((v) => v.productId)),
+    supabase.from("orders").select("order_date").order("order_date", { ascending: true }).limit(1).maybeSingle(),
+    supabase.from("sync_runs").select("status, started_at, error_message").eq("sync_type", "stock").order("started_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("stores").select("id, slug").in("slug", STOCK_STORES.map((s) => s.slug)),
+    primaryLeadTimeProductId ? fetchOpenPoLines(supabase, primaryLeadTimeProductId, primaryLeadTimeResolution) : Promise.resolve([] as OpenPoLine[]),
+    fetchAllocationShares(supabase, primaryVariants, today.toISOString(), aliases),
+  ]);
+  plannerFetches.catch(() => {}); // awaited below; don't report an early failure as unhandled meanwhile
+
+  // The primary, compare and (when a colour/size/store filter is on) whole-product "plan" series don't depend on each other.
+  const needsPlanSeries = !!(colorFilter || sizeFilter || storeId);
+  const [primarySeries, compareSeries, planSeriesOwn] = await Promise.all([
+    buildSeries("primary", primaryStyle.name, primaryStyle, primaryVariants),
+    compareStyle && compareStyle.templateId !== primaryStyle.templateId
+      ? fetchStyleVariants(supabase, compareStyle.templateId, merges).then((compareVariants) => buildSeries("compare", compareStyle.name, compareStyle, compareVariants))
+      : Promise.resolve(null),
+    // Stock and restock planning are for the whole product across all stores, so they read an unfiltered forecast - the chart's own when nothing is filtered.
+    needsPlanSeries ? buildSeries("plan", primaryStyle.name, primaryStyle, primaryVariants, true) : Promise.resolve(null),
+  ]);
   const series = [primarySeries, ...(compareSeries ? [compareSeries] : [])];
-  // Stock and restock planning are for the whole product across all stores, so they read an unfiltered forecast - the chart's own when nothing is filtered.
-  const planSeries =
-    colorFilter || sizeFilter || storeId ? await buildSeries("plan", primaryStyle.name, primaryStyle, primaryVariants, true) : primarySeries;
+  const planSeries = planSeriesOwn ?? primarySeries;
 
   const isEmpty = primarySeries.monthlySeries.every((p) => p.value === 0) && primarySeries.mtd.mtdUnits === 0;
   const avgMonthly = primarySeries.monthlySeries.length
@@ -467,30 +504,9 @@ export default async function ForecastChartPage({
 
 
   // --- Planner (primary product only) ---
-  const planStockLevels = await fetchStockLevels(supabase, primaryVariants.map((v) => v.productId));
-  const { data: earliestOrder } = await supabase
-    .from("orders")
-    .select("order_date")
-    .order("order_date", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-  const { data: lastStockSync } = await supabase
-    .from("sync_runs")
-    .select("status, started_at, error_message")
-    .eq("sync_type", "stock")
-    .order("started_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  const [planStockLevels, { data: earliestOrder }, { data: lastStockSync }, { data: stockStoreRows }, planOpenPoLines, planAllocationShares] = await plannerFetches;
   const stockSyncedAt = planStockLevels.rows.reduce<string | null>((latest, r) => (!latest || r.syncedAt > latest ? r.syncedAt : latest), null);
   const returnTo = `/forecast?${new URLSearchParams(Object.entries(params).filter((e): e is [string, string] => typeof e[1] === "string" && !!e[1])).toString()}`;
-  // Per-store split for the stock tile, in this fixed order; store stock whose location isn't linked to one of these four lands in "Other".
-  const STOCK_STORES = [
-    { slug: "pererenan", label: "Pererenan" },
-    { slug: "canggu", label: "Canggu" },
-    { slug: "nusa-dua", label: "Nusa Dua" },
-    { slug: "ubud", label: "Ubud" },
-  ];
-  const { data: stockStoreRows } = await supabase.from("stores").select("id, slug").in("slug", STOCK_STORES.map((s) => s.slug));
   const slugByStoreId = new Map((stockStoreRows ?? []).map((r) => [r.id as number, r.slug as string]));
   const stockBySlug = new Map<string, number>();
   let planStockOtherStores = 0;
@@ -507,7 +523,6 @@ export default async function ForecastChartPage({
     if (slug) stockBySlug.set(slug, (stockBySlug.get(slug) ?? 0) + r.qty);
     else planStockOtherStores += r.qty;
   }
-  const planOpenPoLines = primaryLeadTimeProductId ? await fetchOpenPoLines(supabase, primaryLeadTimeProductId, primaryLeadTimeResolution) : [];
   const arrivalDateLate = addDaysIso(todayIso, primaryLeadTimeResolution.maxDays);
   const openPoBeforeArrival = planOpenPoLines.filter((l) => l.resolvedEtaLatest <= arrivalDateLate).reduce((sum, l) => sum + l.qtyOpen, 0);
 
@@ -541,7 +556,6 @@ export default async function ForecastChartPage({
   const stockoutPoint = trajectory.find((p) => p.low <= 0) ?? null;
   const orderBy = computeOrderByDate(trajectory, plannerCalc.safetyStock, primaryLeadTimeResolution.maxDays, todayIso);
 
-  const planAllocationShares = await fetchAllocationShares(supabase, primaryVariants, today.toISOString(), aliases);
   const grid = await buildPoGrid(supabase, primaryVariants, plannerCalc.suggestedPoQty, planAllocationShares, primaryLeadTimeProductId, aliases);
 
 
