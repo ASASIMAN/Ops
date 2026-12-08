@@ -25,9 +25,8 @@ export async function fetchPeriodDemand(
   // (or an all-products query) easily exceeds the API's 1000-row page -
   // read every page, in a fully specified order so pages can't overlap.
   const PAGE = 1000;
-  const rows: DemandRow[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase
+  const readPage = (from: number) =>
+    supabase
       .rpc("ops_period_demand", {
         p_from: args.from,
         p_to: args.to,
@@ -39,10 +38,26 @@ export async function fetchPeriodDemand(
       .order("product_id")
       .order("store_id")
       .range(from, from + PAGE - 1);
-    if (error) return { rows: [], error: error.message };
-    const page = (data ?? []) as DemandRow[];
-    rows.push(...page);
-    if (page.length < PAGE) break;
+
+  // Most calls fit in the first page. When one doesn't, the rest are read a
+  // few pages at a time instead of strictly one after another - the total
+  // isn't known up front, so each batch just continues until a short page.
+  const BATCH = 4;
+  const rows: DemandRow[] = [];
+  let nextPage = 0;
+  for (;;) {
+    const pages = await Promise.all(
+      Array.from({ length: nextPage === 0 ? 1 : BATCH }, (_, i) => readPage((nextPage + i) * PAGE)),
+    );
+    nextPage += pages.length;
+    let done = false;
+    for (const { data, error } of pages) {
+      if (error) return { rows: [], error: error.message };
+      const page = (data ?? []) as DemandRow[];
+      rows.push(...page);
+      if (page.length < PAGE) done = true;
+    }
+    if (done) break;
   }
   return { rows, error: null };
 }
