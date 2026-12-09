@@ -59,5 +59,16 @@
       "viewer"
     ],
     "status": "live"
+  },
+  {
+    "id": "research_development",
+    "title": "Research and Development",
+    "description": "Project tracker form and R&D project tracking for new product development. In progress.",
+    "route": "/research/projects",
+    "roles": [
+      "admin",
+      "ops"
+    ],
+    "status": "building"
   }
 ]

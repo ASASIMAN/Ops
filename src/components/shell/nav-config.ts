@@ -10,7 +10,7 @@ import modules from "@config/modules.json";
  */
 
 export type Role = "admin" | "marketing" | "ops" | "viewer";
-export type IconName = "overview" | "sales" | "inventory" | "marketing" | "planning" | "customers";
+export type IconName = "overview" | "sales" | "inventory" | "marketing" | "planning" | "customers" | "research";
 
 export interface NavItem {
   href: string;
@@ -94,6 +94,16 @@ export const NAV_GROUPS: NavGroup[] = [
     module: "budget_planner",
     items: [
       { href: "/planning/budget", label: "Marketing budget", keywords: "budget planner pushes stock pile deadstock forecast ceo approve" },
+    ],
+  },
+  {
+    id: "research",
+    label: "Research and Development",
+    icon: "research",
+    module: "research_development",
+    items: [
+      { href: "/research/tracker-form", label: "Project Tracker Form", keywords: "new project submit brief idea intake product development", inProgress: true },
+      { href: "/research/projects", label: "R&D Project Tracking", keywords: "projects status samples prototypes development pipeline", inProgress: true },
     ],
   },
   {

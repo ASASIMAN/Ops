@@ -54,6 +54,13 @@ export function NavIcon({ name }: { name: IconName }) {
           <path d="M3.5 9.5h17M8 3v4M16 3v4M8 14h3M8 17h6" />
         </svg>
       );
+    case "research":
+      return (
+        <svg {...common}>
+          <path d="M9.5 3.5h5M10.5 3.5v5.4L5.2 18a1.6 1.6 0 0 0 1.4 2.4h10.8a1.6 1.6 0 0 0 1.4-2.4l-5.3-9.1V3.5" />
+          <path d="M7.8 14.5h8.4" />
+        </svg>
+      );
     case "customers":
       return (
         <svg {...common}>
