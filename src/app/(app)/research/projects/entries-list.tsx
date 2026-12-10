@@ -30,26 +30,18 @@ export function EntriesList({ groups }: { groups: RdArticleGroup[] }) {
                 <span className="rd-entry-card-title">{e.articleName}</span>
                 <PriorityBadge priority={e.priority} />
               </div>
-              <p className="rd-entry-card-cats">{withOther(e.categories, e.categoryOther).join(" · ")}</p>
               <Brief entry={e} />
-              <dl className="rd-entry-card-meta">
-                <div>
-                  <dt>Updated</dt>
-                  <dd>{formatDay(e.entryDate)}</dd>
-                </div>
-                <div>
-                  <dt>Due</dt>
-                  <dd>{formatDay(e.dueDate)}</dd>
-                </div>
-                <div>
-                  <dt>Sign off</dt>
-                  <dd>{signOffSummary(e)}</dd>
-                </div>
-                <div>
-                  <dt>Updates</dt>
-                  <dd>{count}</dd>
-                </div>
-              </dl>
+              <p className="rd-entry-card-line">
+                {[
+                  withOther(e.categories, e.categoryOther).join(", "),
+                  e.dueDate ? `Due ${formatDay(e.dueDate)}` : null,
+                  `Signed ${signOffSummary(e).replace(" of ", "/")}`,
+                  count > 1 ? `${count} updates` : null,
+                  e.attachments.length ? `${e.attachments.length} ${e.attachments.length === 1 ? "file" : "files"}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
             </Link>
           </li>
         ))}

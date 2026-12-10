@@ -373,8 +373,8 @@
   .rd-entry-card {
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
-    padding: 0.75rem 1rem;
+    gap: 0.2rem;
+    padding: 0.65rem 1rem;
   }
   .rd-entry-card:active,
   .rd-entry-card:hover {
@@ -387,11 +387,11 @@
     gap: 0.75rem;
   }
   .rd-entry-card-title {
-    font-size: 1rem;
+    font-size: 0.9375rem;
     font-weight: 500;
   }
-  .rd-entry-card-cats {
-    font-size: 0.8125rem;
+  .rd-entry-card-line {
+    font-size: 0.75rem;
     color: var(--as-muted);
   }
   /* Short brief of an entry's notes, in the table and on phone cards */
@@ -420,22 +420,10 @@
   .rd-entry-card .rd-brief {
     margin-top: 0;
   }
+  .rd-entry-card .rd-brief-text,
   .rd-article-cell .rd-brief-text {
     -webkit-line-clamp: 1;
     line-clamp: 1;
-  }
-  .rd-entry-card-meta {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.4rem 1rem;
-    font-size: 0.8125rem;
-  }
-  .rd-entry-card-meta dt {
-    font-size: 0.625rem;
-    font-weight: 600;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--as-muted);
   }
 
   .rd-updates-count {
@@ -602,6 +590,54 @@
   }
   .rd-doc-chip:hover {
     border-color: var(--as-ink);
+  }
+  /* Phone: the same cards, tighter */
+  @media (max-width: 639px) {
+    .rd-entry-head {
+      margin-bottom: 0.75rem;
+    }
+    .rd-update-head {
+      padding: 0.55rem 0.75rem;
+    }
+    .rd-update-meta {
+      flex-basis: 100%;
+      padding-left: 1.5rem;
+    }
+    .rd-update-brief {
+      padding-left: 1.5rem;
+    }
+    .rd-update-body {
+      gap: 0.6rem;
+      padding: 0.6rem 0.75rem 0.75rem;
+    }
+    .rd-facts {
+      gap: 0.25rem 1rem;
+    }
+    .rd-facts > div {
+      display: flex;
+      align-items: baseline;
+      gap: 0.35rem;
+    }
+    .rd-facts dd {
+      margin-top: 0;
+    }
+    .rd-note .rd-notes {
+      font-size: 0.8125rem;
+    }
+    .rd-signoff-chips li {
+      padding: 0.1rem 0.4rem;
+      font-size: 0.6875rem;
+    }
+    .rd-mini-thumb,
+    .rd-doc-chip {
+      height: 2.5rem;
+    }
+    .rd-mini-thumb {
+      width: 2.5rem;
+    }
+    .rd-doc-chip {
+      max-width: 100%;
+    }
   }
   .rd-doc-chip-name {
     overflow: hidden;
