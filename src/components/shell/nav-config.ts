@@ -9,7 +9,7 @@ import modules from "@config/modules.json";
  * lists the old hub tiles used), keyed by `module` below.
  */
 
-export type Role = "admin" | "marketing" | "ops" | "viewer";
+export type Role = "admin" | "marketing" | "ops" | "viewer" | "rd";
 export type IconName = "overview" | "sales" | "inventory" | "marketing" | "planning" | "customers" | "research";
 
 export interface NavItem {
@@ -128,6 +128,16 @@ export function canAccessModule(role: string, moduleId: string | null): boolean 
   if (moduleId === null) return true;
   return MODULE_ROLES.get(moduleId)?.includes(role) ?? false;
 }
+
+/**
+ * Roles that may open only some paths of the staff app, whatever URL they
+ * type. src/middleware.ts sends them to the first path in the list for
+ * anything else. Roles not listed here are limited only by what each page
+ * and the sidebar check.
+ */
+export const RESTRICTED_ROLE_PATHS: Record<string, string[]> = {
+  rd: ["/dashboard", "/research"],
+};
 
 export function navForRole(role: string): NavGroup[] {
   return NAV_GROUPS.filter((g) => canAccessModule(role, g.module));

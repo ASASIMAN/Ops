@@ -5,6 +5,7 @@ import { canAccessModule } from "@/components/shell/nav-config";
 import { BarList, ColumnChart, TrendChart } from "@/components/ui/charts";
 import { Card, EmptyState, NeedsMigration } from "@/components/ui/card";
 import { PeriodPicker } from "@/components/ui/period-picker";
+import { RdSummary } from "./rd-summary";
 import { Stat } from "@/components/ui/stat";
 import { change, idr, idrCompact, num, pct } from "@/lib/biz/format";
 import { fetchMarketingMonths, fetchMemberStats } from "@/lib/biz/marketing";
@@ -54,6 +55,9 @@ export default async function DashboardPage({
   const seesInventory = canAccessModule(role, "forecast");
   const seesMarketing = canAccessModule(role, "marketing");
   const seesMembers = canAccessModule(role, "membership");
+  const seesRd = canAccessModule(role, "research_development");
+  // A role whose only section is R&D (the "rd" role) gets an R&D summary instead of the reporting tiles.
+  const rdOnly = seesRd && !seesSales && !seesInventory && !seesMarketing && !seesMembers;
   const admin = createAdminClient();
 
   // The channel chart always shows the trailing 12 calendar months,
@@ -186,17 +190,21 @@ export default async function DashboardPage({
       <div className="as-page-head">
         <div>
           <h1 className="as-page-title">Dashboard</h1>
-          <p className="as-page-desc">
-            {period.rangeLabel} <span className="text-faint">·</span> compared {period.prev.label.replace(/^vs /, "with ")}
-            {lastSync && (
-              <>
-                {" "}
-                <span className="text-faint">·</span> sales synced {SYNC_TIME.format(new Date(lastSync.startedAt))} (Bali)
-              </>
-            )}
-          </p>
+          {rdOnly ? (
+            <p className="as-page-desc">Research and Development at a glance.</p>
+          ) : (
+            <p className="as-page-desc">
+              {period.rangeLabel} <span className="text-faint">·</span> compared {period.prev.label.replace(/^vs /, "with ")}
+              {lastSync && (
+                <>
+                  {" "}
+                  <span className="text-faint">·</span> sales synced {SYNC_TIME.format(new Date(lastSync.startedAt))} (Bali)
+                </>
+              )}
+            </p>
+          )}
         </div>
-        <PeriodPicker basePath="/dashboard" period={period} />
+        {!rdOnly && <PeriodPicker basePath="/dashboard" period={period} />}
       </div>
 
       {seesSales && totals && !totals.ok && (
@@ -612,7 +620,8 @@ export default async function DashboardPage({
         </>
       )}
 
-      {!seesSales && !seesMarketing && !seesMembers && (
+      {rdOnly && <RdSummary today={today} />}
+      {!seesSales && !seesMarketing && !seesMembers && !rdOnly && (
         <EmptyState title="Nothing to show">Your role doesn&apos;t include any reporting sections yet.</EmptyState>
       )}
     </>

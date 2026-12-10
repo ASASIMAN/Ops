@@ -129,6 +129,10 @@ New team members: an admin creates their `auth.users` row + a `profiles`
 row (role + `must_change_password = true`) directly in Supabase for now —
 there's no in-app "invite a teammate" flow yet.
 
+Roles: `admin`, `ops`, `marketing`, `viewer`, and `rd` (dashboard and the
+Research and Development pages only; migration `0056_rd_role.sql` adds it
+to the allowed values, `src/middleware.ts` keeps it to those pages).
+
 ## Sales Dashboard (Odoo POS)
 
 ### Status: Phase 1 - data pipeline + basic filtered table

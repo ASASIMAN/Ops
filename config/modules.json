@@ -67,7 +67,8 @@
     "route": "/research/projects",
     "roles": [
       "admin",
-      "ops"
+      "ops",
+      "rd"
     ],
     "status": "live"
   }
