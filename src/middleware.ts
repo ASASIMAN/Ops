@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isMembersHost, membersSiteOrigin } from "@/lib/membership/host";
+import { RESTRICTED_ROLE_PATHS } from "@/components/shell/nav-config";
 
 const PUBLIC_PATHS = ["/login", "/setup"];
 // Member-facing pages (QR sign-up, member card, scan/verify, members
@@ -102,12 +103,20 @@ export async function middleware(request: NextRequest) {
   ) {
     const { data: profile } = await supabase
       .from("profiles")
-      .select("must_change_password")
+      .select("must_change_password, role")
       .eq("id", user.id)
       .single();
 
     if (profile?.must_change_password) {
       return NextResponse.redirect(new URL(CHANGE_PASSWORD_PATH, request.url));
+    }
+
+    // A restricted role (e.g. "rd": dashboard + R&D only) can't open
+    // anything else, even by typing the address.
+    const allowed = profile?.role ? RESTRICTED_ROLE_PATHS[profile.role] : undefined;
+    const { pathname } = request.nextUrl;
+    if (allowed && !allowed.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+      return NextResponse.redirect(new URL(allowed[0], request.url));
     }
   }
 

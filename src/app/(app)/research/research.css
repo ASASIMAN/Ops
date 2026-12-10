@@ -420,6 +420,7 @@
   .rd-entry-card .rd-brief {
     margin-top: 0;
   }
+  .rd-brief-one,
   .rd-entry-card .rd-brief-text,
   .rd-article-cell .rd-brief-text {
     -webkit-line-clamp: 1;
