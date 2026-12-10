@@ -1,26 +1,30 @@
 import Link from "next/link";
-import type { RdEntry } from "@/lib/research/data";
+import type { RdArticleGroup, RdEntry } from "@/lib/research/data";
 import { SIGN_OFFS } from "@/lib/research/options";
 import { entryBrief, formatDay, formatDayTime, withOther } from "../format";
 import { PriorityBadge } from "../priority-badge";
 import { PaperclipIcon } from "../rd-icons";
 import { EntryRow } from "./entry-row";
 
-/** Every entry: a card per entry on a phone, a table from tablet width up. Each opens the entry page. */
-export function EntriesList({ entries }: { entries: RdEntry[] }) {
+/**
+ * One row per article, showing its latest submission: a card per article on
+ * a phone, a table from tablet width up. Each opens the article's entry page,
+ * which lists every submission.
+ */
+export function EntriesList({ groups }: { groups: RdArticleGroup[] }) {
   return (
     <section className="as-card">
       <header className="as-card-head">
         <h2 className="as-card-title">Entries</h2>
         <p className="as-card-note">
-          {entries.length} {entries.length === 1 ? "entry" : "entries"}
+          {groups.length} {groups.length === 1 ? "article" : "articles"}
         </p>
       </header>
 
-      {/* Phone: one card per entry. */}
+      {/* Phone: one card per article. */}
       <ul className="rd-cards md:hidden">
-        {entries.map((e) => (
-          <li key={e.id}>
+        {groups.map(({ latest: e, count }) => (
+          <li key={e.articleId}>
             <Link href={`/research/projects/${e.id}`} className="rd-entry-card">
               <div className="rd-entry-card-top">
                 <span className="rd-entry-card-title">{e.articleName}</span>
@@ -30,7 +34,7 @@ export function EntriesList({ entries }: { entries: RdEntry[] }) {
               <Brief entry={e} />
               <dl className="rd-entry-card-meta">
                 <div>
-                  <dt>Date</dt>
+                  <dt>Updated</dt>
                   <dd>{formatDay(e.entryDate)}</dd>
                 </div>
                 <div>
@@ -42,8 +46,8 @@ export function EntriesList({ entries }: { entries: RdEntry[] }) {
                   <dd>{signOffSummary(e)}</dd>
                 </div>
                 <div>
-                  <dt>Files</dt>
-                  <dd>{e.attachments.length || "-"}</dd>
+                  <dt>Updates</dt>
+                  <dd>{count}</dd>
                 </div>
               </dl>
             </Link>
@@ -63,16 +67,17 @@ export function EntriesList({ entries }: { entries: RdEntry[] }) {
               <th>Due</th>
               <th>Sign off</th>
               <th className="as-num">Files</th>
-              <th>Submitted</th>
+              <th>Last update</th>
             </tr>
           </thead>
           <tbody>
-            {entries.map((e) => (
-              <EntryRow key={e.id} href={`/research/projects/${e.id}`}>
+            {groups.map(({ latest: e, count }) => (
+              <EntryRow key={e.articleId} href={`/research/projects/${e.id}`}>
                 <td className="rd-article-cell">
                   <Link href={`/research/projects/${e.id}`} className="font-medium">
                     {e.articleName}
                   </Link>
+                  {count > 1 && <span className="rd-updates-count">{count} updates</span>}
                   <Brief entry={e} />
                 </td>
                 <td className="whitespace-nowrap">{formatDay(e.entryDate)}</td>
@@ -105,7 +110,7 @@ export function EntriesList({ entries }: { entries: RdEntry[] }) {
   );
 }
 
-/** Two-line preview of the notes, plus where it was discussed. */
+/** Two-line preview of the latest notes, plus where it was discussed. */
 function Brief({ entry }: { entry: RdEntry }) {
   const brief = entryBrief(entry);
   const platforms = withOther(entry.discussionPlatforms, entry.discussionPlatformOther);

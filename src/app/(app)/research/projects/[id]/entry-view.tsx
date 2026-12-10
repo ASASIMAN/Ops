@@ -8,13 +8,25 @@ import { FileIcon } from "../../rd-icons";
 
 export type SignedAttachment = Attachment & { viewUrl: string | null; downloadUrl: string | null };
 
-/** One entry in full: details, both sets of notes, sign-offs and its attachments (short-lived signed links). */
-export function EntryView({ entry, files }: { entry: RdEntry; files: SignedAttachment[] }) {
-  const images = files.filter((f) => isImageType(f.type) && f.viewUrl);
-  const documents = files.filter((f) => !images.includes(f));
-  const categories = withOther(entry.categories, entry.categoryOther);
-  const platforms = withOther(entry.discussionPlatforms, entry.discussionPlatformOther);
+export interface Submission {
+  entry: RdEntry;
+  files: SignedAttachment[];
+}
 
+/**
+ * An article's entry: every submission of the form for that article, newest
+ * first. Each shows its own details, notes, sign-offs and attachments
+ * (short-lived signed links).
+ */
+export function EntryView({
+  articleName,
+  submissions,
+}: {
+  articleName: string;
+  submissions: Submission[];
+}) {
+  const latest = submissions[0].entry;
+  const total = submissions.length;
   return (
     <>
       <div className="as-page-head">
@@ -22,15 +34,45 @@ export function EntryView({ entry, files }: { entry: RdEntry; files: SignedAttac
           <Link href="/research/projects" className="as-link">
             ← All entries
           </Link>
-          <h1 className="as-page-title mt-3">{entry.articleName}</h1>
+          <h1 className="as-page-title mt-3">{articleName}</h1>
           <p className="as-page-desc">
-            Entry #{entry.id} · submitted {formatDayTime(entry.createdAt)}
-            {entry.submittedBy ? ` by ${entry.submittedBy}` : ""}
+            {total} {total === 1 ? "update" : "updates"} · last updated {formatDayTime(latest.createdAt)}
+            {latest.submittedBy ? ` by ${latest.submittedBy}` : ""}
           </p>
         </div>
-        <PriorityBadge priority={entry.priority} />
+        <PriorityBadge priority={latest.priority} />
       </div>
 
+      <ol className="rd-timeline">
+        {submissions.map(({ entry, files }, i) => (
+          <li key={entry.id} id={`update-${entry.id}`} className="rd-timeline-item">
+            <div className="rd-timeline-head">
+              <h2 className="rd-timeline-title">
+                Update {total - i}
+                {i === 0 && <span className="as-badge">Latest</span>}
+              </h2>
+              <p className="rd-timeline-meta">
+                Submitted {formatDayTime(entry.createdAt)}
+                {entry.submittedBy ? ` by ${entry.submittedBy}` : ""} · #{entry.id}
+              </p>
+            </div>
+            <SubmissionView entry={entry} files={files} />
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
+
+/** One submission in full. */
+function SubmissionView({ entry, files }: Submission) {
+  const images = files.filter((f) => isImageType(f.type) && f.viewUrl);
+  const documents = files.filter((f) => !images.includes(f));
+  const categories = withOther(entry.categories, entry.categoryOther);
+  const platforms = withOther(entry.discussionPlatforms, entry.discussionPlatformOther);
+
+  return (
+    <>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="grid content-start gap-4">
           <section className="as-card">
@@ -41,6 +83,12 @@ export function EntryView({ entry, files }: { entry: RdEntry; files: SignedAttac
               <div>
                 <dt>Date</dt>
                 <dd>{formatDay(entry.entryDate)}</dd>
+              </div>
+              <div>
+                <dt>Priority</dt>
+                <dd>
+                  <PriorityBadge priority={entry.priority} />
+                </dd>
               </div>
               <div>
                 <dt>Due date</dt>
