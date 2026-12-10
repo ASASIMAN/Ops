@@ -102,8 +102,8 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: "research",
     module: "research_development",
     items: [
-      { href: "/research/tracker-form", label: "Project Tracker Form", keywords: "new project submit brief idea intake product development", inProgress: true },
-      { href: "/research/projects", label: "R&D Project Tracking", keywords: "projects status samples prototypes development pipeline", inProgress: true },
+      { href: "/research/tracker-form", label: "Project Tracker Form", keywords: "r&d tracking form new entry change measurement fabric trims vendor supplier sign off" },
+      { href: "/research/projects", label: "R&D Project Tracking", keywords: "r&d entries responses changes samples development vendor attachments" },
     ],
   },
   {

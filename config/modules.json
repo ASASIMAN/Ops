@@ -63,12 +63,12 @@
   {
     "id": "research_development",
     "title": "Research and Development",
-    "description": "Project tracker form and R&D project tracking for new product development. In progress.",
+    "description": "R&D Tracking Form (article, category, notes, priority, attachments, sign-off) and a table of every entry.",
     "route": "/research/projects",
     "roles": [
       "admin",
       "ops"
     ],
-    "status": "building"
+    "status": "live"
   }
 ]

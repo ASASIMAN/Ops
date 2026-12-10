@@ -1,0 +1,229 @@
+"use server";
+
+import { randomUUID } from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { getRdUser } from "@/lib/research/data";
+import {
+  CATEGORY_OPTIONS,
+  MAX_ATTACHMENTS,
+  MAX_ATTACHMENT_BYTES,
+  PLATFORM_OPTIONS,
+  RD_BUCKET,
+  SIGN_OFFS,
+  attachmentContentType,
+  type Attachment,
+} from "@/lib/research/options";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+/*
+ * Every action re-checks the user and validates its input: they are POST
+ * endpoints anyone could call, whatever the form in the browser allows.
+ */
+
+const NOT_ALLOWED = "Your account can't use Research and Development.";
+const NOT_SET_UP = "Not set up yet - run supabase/migrations/0055_rd_tracking.sql in the Supabase SQL editor.";
+
+/** Postgres "relation does not exist" / PostgREST "not in the schema cache": the migration hasn't been run. */
+function isMissingTable(error: { code?: string; message?: string } | null): boolean {
+  return !!error && (error.code === "42P01" || error.code === "PGRST205" || /does not exist|schema cache/i.test(error.message ?? ""));
+}
+
+// ---------------------------------------------------------------- articles
+
+export type AddArticleResult = { ok: true; article: { id: number; name: string } } | { ok: false; error: string };
+
+/** Saves a new article (or finds the one already saved under that name) for the dropdown. */
+export async function addArticleAction(rawName: string): Promise<AddArticleResult> {
+  const user = await getRdUser();
+  if (!user) return { ok: false, error: NOT_ALLOWED };
+  const name = String(rawName ?? "").replace(/\s+/g, " ").trim();
+  if (!name) return { ok: false, error: "Enter the article name." };
+  if (name.length > 120) return { ok: false, error: "Keep the article name under 120 characters." };
+
+  const supabase = createAdminClient();
+  const { data, error } = await supabase.from("rd_articles").insert({ name, created_by: user.email }).select("id, name").single();
+  if (!error && data) {
+    revalidatePath("/research/tracker-form");
+    return { ok: true, article: data };
+  }
+  if (isMissingTable(error)) return { ok: false, error: NOT_SET_UP };
+  if (error?.code === "23505") {
+    // Already saved (names are unique ignoring case) - select that one instead.
+    const { data: existing } = await supabase.from("rd_articles").select("id, name");
+    const match = (existing ?? []).find((a) => a.name.trim().toLowerCase() === name.toLowerCase());
+    if (match) return { ok: true, article: match };
+  }
+  return { ok: false, error: "Couldn't save the article. Try again." };
+}
+
+// ------------------------------------------------------------- attachments
+
+export type PrepareUploadsResult =
+  | { ok: true; uploads: { path: string; token: string; contentType: string }[] }
+  | { ok: false; error: string };
+
+/**
+ * One-time signed upload URLs for this submission's files, all in one fresh
+ * folder. The browser uploads straight to Supabase Storage with them, so
+ * large photos never pass through this server (Server Actions cap a request
+ * at 1 MB).
+ */
+export async function prepareUploadsAction(files: { name: string; type: string; size: number }[]): Promise<PrepareUploadsResult> {
+  const user = await getRdUser();
+  if (!user) return { ok: false, error: NOT_ALLOWED };
+  if (!Array.isArray(files) || files.length === 0) return { ok: true, uploads: [] };
+  if (files.length > MAX_ATTACHMENTS) return { ok: false, error: `Attach up to ${MAX_ATTACHMENTS} files.` };
+
+  const folder = `entries/${randomUUID()}`;
+  const planned: { path: string; contentType: string }[] = [];
+  for (const [i, f] of files.entries()) {
+    const name = String(f?.name ?? "");
+    const contentType = attachmentContentType(name, String(f?.type ?? ""));
+    if (!contentType) return { ok: false, error: `${name || "A file"} isn't a photo, PDF, Word or Excel file.` };
+    if (!(Number(f?.size) > 0) || Number(f.size) > MAX_ATTACHMENT_BYTES) return { ok: false, error: `${name} is over 20 MB.` };
+    planned.push({ path: `${folder}/${i + 1}-${safeFileName(name)}`, contentType });
+  }
+
+  const bucket = createAdminClient().storage.from(RD_BUCKET);
+  const uploads: { path: string; token: string; contentType: string }[] = [];
+  for (const p of planned) {
+    const { data, error } = await bucket.createSignedUploadUrl(p.path);
+    if (error || !data) {
+      return {
+        ok: false,
+        error: /not found/i.test(error?.message ?? "") ? NOT_SET_UP : "Couldn't prepare the upload. Try again.",
+      };
+    }
+    uploads.push({ path: data.path, token: data.token, contentType: p.contentType });
+  }
+  return { ok: true, uploads };
+}
+
+/** Storage keys allow a narrow character set; the original name is kept separately for display and download. */
+function safeFileName(name: string): string {
+  const dot = name.lastIndexOf(".");
+  const base = (dot > 0 ? name.slice(0, dot) : name).normalize("NFKD").replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+  const ext = dot > 0 ? name.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8) : "";
+  return `${base || "file"}${ext ? `.${ext}` : ""}`;
+}
+
+// ------------------------------------------------------------------ submit
+
+export interface EntryInput {
+  articleId: number | null;
+  entryDate: string;
+  categories: string[];
+  categoryOther: string;
+  discussionPlatforms: string[];
+  discussionPlatformOther: string;
+  asasiNotes: string;
+  vendorNotes: string;
+  priority: string;
+  dueDate: string;
+  signOffs: string[];
+  /** Paths returned by prepareUploadsAction, already uploaded, with their original names. */
+  attachments: { path: string; name: string }[];
+}
+
+export type EntryField = "article" | "date" | "category" | "dueDate" | "attachments";
+export type SubmitEntryResult =
+  | { ok: true; id: number }
+  | { ok: false; error: string; fieldErrors?: Partial<Record<EntryField, string>> };
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const ATTACHMENT_PATH = /^entries\/[0-9a-f-]{36}\/\d+-[A-Za-z0-9._-]+$/;
+
+function isRealDate(value: string): boolean {
+  if (!DATE.test(value)) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+}
+
+function cleanText(value: unknown, max: number): string | null {
+  const text = String(value ?? "").trim().slice(0, max);
+  return text || null;
+}
+
+export async function submitEntryAction(input: EntryInput): Promise<SubmitEntryResult> {
+  const user = await getRdUser();
+  if (!user) return { ok: false, error: NOT_ALLOWED };
+
+  const fieldErrors: Partial<Record<EntryField, string>> = {};
+  const articleId = Number(input?.articleId);
+  if (!Number.isInteger(articleId) || articleId <= 0) fieldErrors.article = "Choose an article.";
+  const entryDate = String(input?.entryDate ?? "");
+  if (!isRealDate(entryDate)) fieldErrors.date = "Choose a date.";
+  const dueDate = String(input?.dueDate ?? "");
+  if (dueDate && !isRealDate(dueDate)) fieldErrors.dueDate = "Enter a valid due date.";
+
+  const categories = CATEGORY_OPTIONS.filter((c) => input?.categories?.includes(c));
+  const categoryOther = cleanText(input?.categoryOther, 200);
+  if (!categories.length && !categoryOther) fieldErrors.category = "Pick at least one category.";
+  const discussionPlatforms = PLATFORM_OPTIONS.filter((p) => input?.discussionPlatforms?.includes(p));
+  const discussionPlatformOther = cleanText(input?.discussionPlatformOther, 200);
+  const signOffs = SIGN_OFFS.map((s) => s.key).filter((k) => input?.signOffs?.includes(k));
+  const priority = input?.priority === "urgent" ? "urgent" : "normal";
+
+  const supabase = createAdminClient();
+
+  // Attachments: only files this app handed out upload URLs for (one folder
+  // per submission), and only if they really are in storage - type and size
+  // are read back from storage, not taken from the browser.
+  const requested = Array.isArray(input?.attachments) ? input.attachments.slice(0, MAX_ATTACHMENTS) : [];
+  const attachments: Attachment[] = [];
+  if (requested.length) {
+    const folders = new Set(requested.map((a) => String(a?.path ?? "").split("/").slice(0, 2).join("/")));
+    if (folders.size !== 1 || !requested.every((a) => ATTACHMENT_PATH.test(String(a?.path ?? "")))) {
+      fieldErrors.attachments = "The attachments couldn't be matched to this upload. Remove them and add them again.";
+    } else {
+      const folder = [...folders][0];
+      const { data: stored, error } = await supabase.storage.from(RD_BUCKET).list(folder, { limit: 100 });
+      if (error) return { ok: false, error: "Couldn't check the uploaded files. Try again." };
+      const byName = new Map((stored ?? []).map((o) => [o.name, o]));
+      for (const a of requested) {
+        const object = byName.get(a.path.slice(folder.length + 1));
+        if (!object) {
+          fieldErrors.attachments = "Some files didn't finish uploading. Remove them and add them again.";
+          break;
+        }
+        const meta = (object.metadata ?? {}) as { mimetype?: string; size?: number };
+        attachments.push({
+          path: a.path,
+          name: cleanText(a.name, 200) ?? object.name,
+          type: meta.mimetype ?? attachmentContentType(object.name, "") ?? "application/octet-stream",
+          size: Number(meta.size) || 0,
+        });
+      }
+    }
+  }
+
+  if (Object.keys(fieldErrors).length) return { ok: false, error: "Check the highlighted fields.", fieldErrors };
+
+  const { data: article, error: articleError } = await supabase.from("rd_articles").select("id").eq("id", articleId).maybeSingle();
+  if (isMissingTable(articleError)) return { ok: false, error: NOT_SET_UP };
+  if (!article) return { ok: false, error: "Check the highlighted fields.", fieldErrors: { article: "That article no longer exists. Choose another." } };
+
+  const { data, error } = await supabase
+    .from("rd_tracking_entries")
+    .insert({
+      article_id: articleId,
+      entry_date: entryDate,
+      categories,
+      category_other: categoryOther,
+      discussion_platforms: discussionPlatforms,
+      discussion_platform_other: discussionPlatformOther,
+      asasi_notes: cleanText(input?.asasiNotes, 5000),
+      vendor_notes: cleanText(input?.vendorNotes, 5000),
+      priority,
+      due_date: dueDate || null,
+      attachments,
+      sign_offs: signOffs,
+      submitted_by: user.email,
+    })
+    .select("id")
+    .single();
+  if (error || !data) return { ok: false, error: isMissingTable(error) ? NOT_SET_UP : "Couldn't save the entry. Try again." };
+
+  revalidatePath("/research/projects");
+  return { ok: true, id: data.id };
+}
