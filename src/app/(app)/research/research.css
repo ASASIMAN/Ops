@@ -373,8 +373,8 @@
   .rd-entry-card {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
-    padding: 1rem 1.25rem;
+    gap: 0.35rem;
+    padding: 0.75rem 1rem;
   }
   .rd-entry-card:active,
   .rd-entry-card:hover {
@@ -417,16 +417,12 @@
     line-clamp: 2;
     overflow: hidden;
   }
-  .rd-brief-empty {
-    font-style: italic;
-  }
-  .rd-brief-via {
-    font-size: 0.6875rem;
-    letter-spacing: 0.04em;
-    color: var(--as-muted);
-  }
   .rd-entry-card .rd-brief {
     margin-top: 0;
+  }
+  .rd-article-cell .rd-brief-text {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
   }
   .rd-entry-card-meta {
     display: grid;
@@ -434,8 +430,7 @@
     gap: 0.4rem 1rem;
     font-size: 0.8125rem;
   }
-  .rd-entry-card-meta dt,
-  .rd-details dt {
+  .rd-entry-card-meta dt {
     font-size: 0.625rem;
     font-weight: 600;
     letter-spacing: 0.14em;
@@ -451,115 +446,173 @@
     white-space: nowrap;
   }
 
-  /* Entry page: every submission for the article, newest first */
-  .rd-timeline {
+  /* Entry page: one compact card per submission, newest first */
+  .rd-entry-head {
     display: grid;
-    gap: 2rem;
+    gap: 0.35rem;
+    margin-bottom: 1rem;
   }
-  .rd-timeline-item {
+  .rd-entry-head-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+  }
+  .rd-entry-head-meta {
+    font-size: 0.8125rem;
+    color: var(--as-muted);
+  }
+  .rd-updates {
     display: grid;
-    gap: 0.75rem;
-    scroll-margin-top: 5rem;
+    gap: 0.5rem;
   }
-  .rd-timeline-item + .rd-timeline-item {
-    padding-top: 2rem;
-    border-top: 1px solid var(--as-line-strong);
-  }
-  .rd-timeline-head {
+  .rd-update-head {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    justify-content: space-between;
-    gap: 0.25rem 1rem;
+    gap: 0.15rem 0.75rem;
+    padding: 0.6rem 1rem;
+    cursor: pointer;
+    list-style: none;
   }
-  .rd-timeline-title {
+  .rd-update-head::-webkit-details-marker {
+    display: none;
+  }
+  .rd-update-head::before {
+    content: "+";
+    width: 0.75rem;
+    color: var(--as-muted);
+  }
+  .rd-update[open] > .rd-update-head::before {
+    content: "−";
+  }
+  .rd-update[open] > .rd-update-head {
+    border-bottom: 1px solid var(--as-line);
+  }
+  .rd-update-title {
     display: inline-flex;
     align-items: center;
-    gap: 0.6rem;
-    font-size: 0.75rem;
+    gap: 0.5rem;
+    font-size: 0.6875rem;
     font-weight: 600;
     letter-spacing: 0.14em;
     text-transform: uppercase;
   }
-  .rd-timeline-meta {
-    font-size: 0.8125rem;
+  .rd-update-meta {
+    font-size: 0.75rem;
     color: var(--as-muted);
   }
-
-  /* Entry page */
-  .rd-details {
-    display: grid;
-    gap: 1rem 1.5rem;
-    padding: 1.25rem;
+  .rd-update-brief {
+    flex-basis: 100%;
+    padding-left: 1.5rem;
+    overflow: hidden;
+    font-size: 0.8125rem;
+    color: var(--as-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  @media (min-width: 640px) {
-    .rd-details {
+  .rd-update-body {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem 0.9rem;
+  }
+  .rd-label,
+  .rd-facts dt {
+    font-size: 0.625rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--as-muted);
+  }
+  .rd-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+  }
+  .rd-facts dd {
+    margin-top: 0.15rem;
+    font-size: 0.8125rem;
+  }
+  .rd-notes-pair {
+    display: grid;
+    gap: 0.75rem;
+  }
+  @media (min-width: 768px) {
+    .rd-notes-pair {
       grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
     }
   }
-  .rd-details dd {
-    margin-top: 0.3rem;
-    font-size: 0.875rem;
+  .rd-note {
+    display: grid;
+    align-content: start;
+    gap: 0.2rem;
   }
+  .rd-note .rd-notes {
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  .rd-update-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.75rem;
+  }
+  .rd-signoff-chips,
+  .rd-file-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .rd-signoff-chips li {
+    padding: 0.15rem 0.5rem;
+    border: 1px solid var(--as-line);
+    font-size: 0.75rem;
+    color: var(--as-muted);
+  }
+  .rd-signoff-chips li[data-done="true"] {
+    border-color: var(--as-green);
+    color: var(--as-ink);
+  }
+  .rd-mini-thumb {
+    display: block;
+    width: 3rem;
+    height: 3rem;
+    border: 1px solid var(--as-line);
+    background: var(--as-surface-2);
+  }
+  .rd-mini-thumb:hover {
+    border-color: var(--as-ink);
+  }
+  .rd-mini-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .rd-doc-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    max-width: 16rem;
+    height: 3rem;
+    padding: 0 0.6rem;
+    border: 1px solid var(--as-line);
+    font-size: 0.75rem;
+  }
+  .rd-doc-chip:hover {
+    border-color: var(--as-ink);
+  }
+  .rd-doc-chip-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .rd-notes {
     font-size: 0.9375rem;
     line-height: 1.6;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-  }
-  .rd-signoffs {
-    display: grid;
-  }
-  .rd-signoffs li {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.7rem 1.25rem;
-    font-size: 0.875rem;
-    color: var(--as-muted);
-  }
-  .rd-signoffs li + li {
-    border-top: 1px solid var(--as-line);
-  }
-  .rd-signoffs li[data-done="true"] {
-    color: var(--as-ink);
-  }
-  .rd-signoff-mark {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.25rem;
-    height: 1.25rem;
-    border: 1px solid var(--as-line-strong);
-    font-size: 0.75rem;
-  }
-  .rd-signoffs li[data-done="true"] .rd-signoff-mark {
-    border-color: var(--as-green);
-    background: var(--as-green);
-    color: #fff;
-  }
-  .rd-gallery {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
-    gap: 0.75rem;
-  }
-  .rd-gallery-item {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-  }
-  .rd-gallery-item img {
-    width: 100%;
-    aspect-ratio: 1;
-    object-fit: cover;
-    border: 1px solid var(--as-line);
-    background: var(--as-surface-2);
-  }
-  .rd-gallery-item:hover img {
-    border-color: var(--as-ink);
-  }
-  .rd-gallery-item .rd-file-name {
-    font-size: 0.75rem;
-    color: var(--as-muted);
   }
 }
