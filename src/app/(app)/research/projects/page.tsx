@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState, NeedsMigration } from "@/components/ui/card";
-import { RD_MIGRATION, fetchEntries, getRdUser, hasRdSchema } from "@/lib/research/data";
+import { RD_MIGRATION, fetchEntries, getRdUser, groupByArticle, hasRdSchema } from "@/lib/research/data";
 import { EntriesList } from "./entries-list";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +26,7 @@ export default async function ProjectsPage() {
         <div>
           <h1 className="as-page-title">R&amp;D Project Tracking</h1>
           <p className="as-page-desc">
-            Every entry from the Project Tracker Form, newest first. Open one to see its notes, sign-offs and attachments.
+            One entry per article, most recently updated first. Submitting the form again for an article adds an update to its entry. Open one to see every update.
           </p>
         </div>
         <Link href="/research/tracker-form" className="as-btn rd-tap">
@@ -49,7 +49,7 @@ export default async function ProjectsPage() {
           </EmptyState>
         </section>
       ) : (
-        <EntriesList entries={entries} />
+        <EntriesList groups={groupByArticle(entries)} />
       )}
     </>
   );

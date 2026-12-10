@@ -1,50 +1,47 @@
 import Link from "next/link";
-import type { RdEntry } from "@/lib/research/data";
+import type { RdArticleGroup, RdEntry } from "@/lib/research/data";
 import { SIGN_OFFS } from "@/lib/research/options";
-import { formatDay, formatDayTime, withOther } from "../format";
+import { entryBrief, formatDay, formatDayTime, withOther } from "../format";
 import { PriorityBadge } from "../priority-badge";
 import { PaperclipIcon } from "../rd-icons";
 import { EntryRow } from "./entry-row";
 
-/** Every entry: a card per entry on a phone, a table from tablet width up. Each opens the entry page. */
-export function EntriesList({ entries }: { entries: RdEntry[] }) {
+/**
+ * One row per article, showing its latest submission: a card per article on
+ * a phone, a table from tablet width up. Each opens the article's entry page,
+ * which lists every submission.
+ */
+export function EntriesList({ groups }: { groups: RdArticleGroup[] }) {
   return (
     <section className="as-card">
       <header className="as-card-head">
         <h2 className="as-card-title">Entries</h2>
         <p className="as-card-note">
-          {entries.length} {entries.length === 1 ? "entry" : "entries"}
+          {groups.length} {groups.length === 1 ? "article" : "articles"}
         </p>
       </header>
 
-      {/* Phone: one card per entry. */}
+      {/* Phone: one card per article. */}
       <ul className="rd-cards md:hidden">
-        {entries.map((e) => (
-          <li key={e.id}>
+        {groups.map(({ latest: e, count }) => (
+          <li key={e.articleId}>
             <Link href={`/research/projects/${e.id}`} className="rd-entry-card">
               <div className="rd-entry-card-top">
                 <span className="rd-entry-card-title">{e.articleName}</span>
                 <PriorityBadge priority={e.priority} />
               </div>
-              <p className="rd-entry-card-cats">{withOther(e.categories, e.categoryOther).join(" · ")}</p>
-              <dl className="rd-entry-card-meta">
-                <div>
-                  <dt>Date</dt>
-                  <dd>{formatDay(e.entryDate)}</dd>
-                </div>
-                <div>
-                  <dt>Due</dt>
-                  <dd>{formatDay(e.dueDate)}</dd>
-                </div>
-                <div>
-                  <dt>Sign off</dt>
-                  <dd>{signOffSummary(e)}</dd>
-                </div>
-                <div>
-                  <dt>Files</dt>
-                  <dd>{e.attachments.length || "-"}</dd>
-                </div>
-              </dl>
+              <Brief entry={e} />
+              <p className="rd-entry-card-line">
+                {[
+                  withOther(e.categories, e.categoryOther).join(", "),
+                  e.dueDate ? `Due ${formatDay(e.dueDate)}` : null,
+                  `Signed ${signOffSummary(e).replace(" of ", "/")}`,
+                  count > 1 ? `${count} updates` : null,
+                  e.attachments.length ? `${e.attachments.length} ${e.attachments.length === 1 ? "file" : "files"}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
             </Link>
           </li>
         ))}
@@ -62,16 +59,18 @@ export function EntriesList({ entries }: { entries: RdEntry[] }) {
               <th>Due</th>
               <th>Sign off</th>
               <th className="as-num">Files</th>
-              <th>Submitted</th>
+              <th>Last update</th>
             </tr>
           </thead>
           <tbody>
-            {entries.map((e) => (
-              <EntryRow key={e.id} href={`/research/projects/${e.id}`}>
-                <td>
+            {groups.map(({ latest: e, count }) => (
+              <EntryRow key={e.articleId} href={`/research/projects/${e.id}`}>
+                <td className="rd-article-cell">
                   <Link href={`/research/projects/${e.id}`} className="font-medium">
                     {e.articleName}
                   </Link>
+                  {count > 1 && <span className="rd-updates-count">{count} updates</span>}
+                  <Brief entry={e} />
                 </td>
                 <td className="whitespace-nowrap">{formatDay(e.entryDate)}</td>
                 <td>{withOther(e.categories, e.categoryOther).join(", ")}</td>
@@ -100,6 +99,19 @@ export function EntriesList({ entries }: { entries: RdEntry[] }) {
         </table>
       </div>
     </section>
+  );
+}
+
+/** Short preview of the latest notes: one line in the table, two on a phone card. */
+function Brief({ entry }: { entry: RdEntry }) {
+  const brief = entryBrief(entry);
+  if (!brief) return null;
+  return (
+    <div className="rd-brief">
+      <p className="rd-brief-text" title={brief}>
+        {brief}
+      </p>
+    </div>
   );
 }
 
