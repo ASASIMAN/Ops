@@ -1000,6 +1000,27 @@ every KOL it lists (`src/lib/marketing/kol-sync.ts`, `kol-sheet.ts`):
   loading the Feb-Aug list twice, and links the August records that only
   had a first name.
 
+## Research and Development (/research)
+
+- **Project Tracker Form** (`/research/tracker-form`): the R&D Tracking Form -
+  article (picked from a saved list; "+ Add article" saves a new one to
+  `rd_articles` for every later form), date, category, discussion platform,
+  ASASI and vendor/supplier notes, priority (yellow flag = normal, red flag =
+  urgent), due date, attachments and sign-off.
+- **R&D Project Tracking** (`/research/projects`): every entry, newest first
+  (a table on desktop, cards on a phone); click one for the full entry with
+  its photos and documents.
+- Needs `supabase/migrations/0055_rd_tracking.sql` (tables `rd_articles` and
+  `rd_tracking_entries`, plus the private Storage bucket `rd-attachments`).
+  Until it's run, both pages say "Not set up yet".
+- Attachments go straight from the browser to Storage with one-time signed
+  upload URLs the server hands out after its role check (so phone photos
+  don't hit the 1 MB Server Action limit); the entry page shows them through
+  signed links that last an hour. Up to 10 files, 20 MB each: images, PDF,
+  Word, Excel.
+- Who can use it: the `research_development` roles in `config/modules.json`
+  (admin and ops).
+
 ## Marketing menu
 
 Screens that aren't finished sit in a collapsed, greyed "In progress"

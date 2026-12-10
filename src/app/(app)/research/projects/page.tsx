@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
-import { canAccessModule } from "@/components/shell/nav-config";
-import { EmptyState } from "@/components/ui/card";
-import { getShellContext } from "@/lib/shell/context";
+import Link from "next/link";
+import { EmptyState, NeedsMigration } from "@/components/ui/card";
+import { RD_MIGRATION, fetchEntries, getRdUser, hasRdSchema } from "@/lib/research/data";
+import { EntriesList } from "./entries-list";
 
+export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "R&D Project Tracking" };
 
-export default async function Page() {
-  const { role } = await getShellContext();
-  if (!canAccessModule(role, "research_development")) {
+export default async function ProjectsPage() {
+  const user = await getRdUser();
+  if (!user) {
     return (
       <EmptyState title="Not part of your role">
         Research and Development is open to admin and ops.
@@ -15,17 +17,41 @@ export default async function Page() {
     );
   }
 
+  const schemaOk = await hasRdSchema();
+  const { entries, error } = schemaOk ? await fetchEntries() : { entries: [], error: null };
+
   return (
     <>
       <div className="as-page-head">
         <div>
-          <h1 className="as-page-title">R&D Project Tracking</h1>
-          <p className="as-page-desc">Every R&D project, its stage and what is next.</p>
+          <h1 className="as-page-title">R&amp;D Project Tracking</h1>
+          <p className="as-page-desc">
+            Every entry from the Project Tracker Form, newest first. Open one to see its notes, sign-offs and attachments.
+          </p>
         </div>
+        <Link href="/research/tracker-form" className="as-btn rd-tap">
+          New entry
+        </Link>
       </div>
-      <EmptyState title="In progress">
-        This screen is still being built. No projects are listed yet.
-      </EmptyState>
+
+      {!schemaOk ? (
+        <section className="as-card">
+          <NeedsMigration file={RD_MIGRATION} />
+        </section>
+      ) : error ? (
+        <div className="as-notice as-notice-bad" role="alert">
+          Couldn&apos;t load the entries ({error}).
+        </div>
+      ) : !entries.length ? (
+        <section className="as-card">
+          <EmptyState title="No entries yet">
+            Submit the <Link href="/research/tracker-form" className="as-link">Project Tracker Form</Link> and it will show here.
+          </EmptyState>
+        </section>
+      ) : (
+        <EntriesList entries={entries} />
+      )}
     </>
   );
 }
+

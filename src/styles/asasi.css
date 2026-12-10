@@ -99,6 +99,8 @@ html[data-nav-closed~="overview"] .as-nav-group[data-group="overview"] .as-nav-c
 html[data-nav-closed~="sales"] .as-nav-group[data-group="sales"] .as-nav-chevron,
 html[data-nav-closed~="inventory"] .as-nav-group[data-group="inventory"] .as-nav-chevron,
 html[data-nav-closed~="marketing"] .as-nav-group[data-group="marketing"] .as-nav-chevron,
+html[data-nav-closed~="planning"] .as-nav-group[data-group="planning"] .as-nav-chevron,
+html[data-nav-closed~="research"] .as-nav-group[data-group="research"] .as-nav-chevron,
 html[data-nav-closed~="customers"] .as-nav-group[data-group="customers"] .as-nav-chevron {
   transform: none;
 }
@@ -106,6 +108,8 @@ html[data-nav-closed~="overview"] .as-nav-group[data-group="overview"] .as-nav-i
 html[data-nav-closed~="sales"] .as-nav-group[data-group="sales"] .as-nav-items,
 html[data-nav-closed~="inventory"] .as-nav-group[data-group="inventory"] .as-nav-items,
 html[data-nav-closed~="marketing"] .as-nav-group[data-group="marketing"] .as-nav-items,
+html[data-nav-closed~="planning"] .as-nav-group[data-group="planning"] .as-nav-items,
+html[data-nav-closed~="research"] .as-nav-group[data-group="research"] .as-nav-items,
 html[data-nav-closed~="customers"] .as-nav-group[data-group="customers"] .as-nav-items {
   display: none;
 }

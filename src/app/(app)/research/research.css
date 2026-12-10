@@ -1,0 +1,488 @@
+/*
+ * Research and Development screens. Built on the shared as-* primitives
+ * (src/styles/asasi.css); these rd-* rules only add what a phone-first form
+ * needs on top: 16px inputs (so iOS Safari doesn't zoom on focus), 44px tap
+ * targets, choice chips, priority flags, file tiles, a sticky submit bar and
+ * the card list the entries use on a phone.
+ */
+/* In the components layer, like the as-* primitives, so Tailwind utilities
+   (md:hidden, ...) on the same elements still win. */
+@layer components {
+  .rd-form-card {
+    max-width: 48rem;
+  }
+
+  .rd-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    padding: 1.25rem 1.25rem 0;
+  }
+  @media (min-width: 640px) {
+    .rd-form {
+      padding: 1.75rem 1.75rem 0;
+    }
+  }
+  .rd-form-top {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    outline: none;
+    scroll-margin-top: calc(var(--as-topbar-h) + 1rem);
+  }
+  .rd-form-top:empty {
+    display: none;
+  }
+
+  .rd-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    outline: none;
+    scroll-margin: 6rem 0;
+  }
+  .rd-two {
+    display: grid;
+    gap: 1.5rem;
+  }
+  @media (min-width: 640px) {
+    .rd-two {
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+    }
+  }
+
+  .rd-label {
+    padding: 0;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--as-ink);
+  }
+  .rd-sublabel {
+    font-size: 0.75rem;
+    color: var(--as-muted);
+  }
+  .rd-required {
+    color: var(--as-red);
+  }
+  .rd-hint {
+    margin-left: 0.35rem;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    color: var(--as-muted);
+  }
+
+  /* Inputs: 16px text and a 44px box on every screen size. */
+  .rd-form .rd-input {
+    width: 100%;
+    height: 2.75rem;
+    font-size: 1rem;
+  }
+  .rd-form textarea.rd-input {
+    height: auto;
+    min-height: 6.5rem;
+    resize: vertical;
+  }
+  .rd-form select.rd-input {
+    padding-right: 2rem;
+  }
+  .rd-form .rd-input[aria-invalid="true"],
+  .rd-field[aria-invalid="true"] .rd-choice {
+    border-color: var(--as-red);
+  }
+  .rd-form .rd-input[aria-invalid="true"] {
+    outline: 1px solid var(--as-red);
+    outline-offset: 0;
+  }
+  .rd-error {
+    font-size: 0.8125rem;
+    color: var(--as-red);
+  }
+
+  /* A row of an input and its buttons; stacks on the narrowest phones. */
+  .rd-inline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .rd-inline > .rd-input {
+    flex: 1 1 12rem;
+    width: auto;
+  }
+  .rd-add-article {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    padding: 0.85rem;
+    border: 1px dashed var(--as-line-strong);
+    background: var(--as-surface-2);
+  }
+
+  /* Big tap targets for buttons on this screen. */
+  .rd-tap {
+    height: 2.75rem;
+    min-width: 2.75rem;
+  }
+
+  /* Choice chips: real checkboxes inside, the whole chip is the tap target. */
+  .rd-choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .rd-choice {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.9rem;
+    border: 1px solid var(--as-line-strong);
+    background: var(--as-surface);
+    font-size: 0.9375rem;
+    line-height: 1.3;
+    color: var(--as-ink);
+    cursor: pointer;
+    user-select: none;
+  }
+  .rd-choice:hover {
+    border-color: var(--as-ink);
+  }
+  .rd-choice input {
+    flex: none;
+    width: 1.1rem;
+    height: 1.1rem;
+    margin: 0;
+    accent-color: var(--as-green);
+  }
+  .rd-choice:has(input:checked) {
+    border-color: var(--as-green);
+    background: var(--as-cream);
+  }
+  .rd-choice:has(input:focus-visible) {
+    outline: 2px solid var(--as-green);
+    outline-offset: 2px;
+  }
+  @media (max-width: 479px) {
+    /* Full-width rows on a small phone: easier to hit, nothing ragged. */
+    .rd-choice {
+      flex: 1 1 100%;
+    }
+  }
+  .rd-other {
+    max-width: 28rem;
+  }
+
+  /* Priority flags */
+  .rd-flag {
+    width: 1.15rem;
+    height: 1.15rem;
+    flex: none;
+  }
+  .rd-flag .rd-flag-fill {
+    fill: currentColor;
+    fill-opacity: 0.9;
+  }
+  [data-priority="normal"] .rd-flag {
+    color: #c99a1c; /* yellow flag */
+  }
+  [data-priority="urgent"] .rd-flag {
+    color: var(--as-red); /* red flag */
+  }
+  .rd-priority {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    max-width: 22rem;
+    border: 1px solid var(--as-line-strong);
+    background: var(--as-surface);
+  }
+  .rd-priority-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--as-muted);
+  }
+  .rd-priority-btn + .rd-priority-btn {
+    border-left: 1px solid var(--as-line);
+  }
+  .rd-priority-btn:hover {
+    color: var(--as-ink);
+  }
+  .rd-priority-btn[aria-pressed="true"] {
+    background: var(--as-cream);
+    color: var(--as-ink);
+    box-shadow: inset 0 0 0 1px var(--as-green);
+  }
+  .rd-priority-btn[aria-pressed="false"] .rd-flag {
+    opacity: 0.45;
+  }
+  .rd-priority-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .rd-priority-badge .rd-flag {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  /* Attachments */
+  .rd-add-files {
+    align-self: flex-start;
+    cursor: pointer;
+  }
+  /* The file input itself is visually hidden; show its keyboard focus on the button. */
+  .rd-field:has(#rd-files:focus-visible) .rd-add-files {
+    outline: 2px solid var(--as-green);
+    outline-offset: 2px;
+  }
+  .rd-files {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .rd-file {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+    padding: 0.5rem;
+    border: 1px solid var(--as-line);
+    background: var(--as-surface);
+  }
+  .rd-thumb {
+    flex: none;
+    width: 3.5rem;
+    height: 3.5rem;
+    object-fit: cover;
+    background: var(--as-surface-2);
+  }
+  .rd-thumb-doc {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--as-muted);
+  }
+  .rd-file-meta {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .rd-file-name {
+    overflow: hidden;
+    font-size: 0.875rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rd-file-size {
+    font-size: 0.75rem;
+    color: var(--as-muted);
+  }
+  .rd-file-remove {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    color: var(--as-muted);
+  }
+  .rd-file-remove:hover {
+    color: var(--as-red);
+  }
+  .rd-file-remove svg {
+    width: 1.15rem;
+    height: 1.15rem;
+  }
+
+  /* Submit bar: sticks to the bottom of the screen while the form scrolls. */
+  .rd-submit-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 1rem;
+    margin: 0 -1.25rem;
+    padding: 0.75rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--as-line);
+    background: rgb(255 255 255 / 0.96);
+    backdrop-filter: blur(6px);
+  }
+  @media (min-width: 640px) {
+    .rd-submit-bar {
+      margin: 0 -1.75rem;
+      padding-left: 1.75rem;
+      padding-right: 1.75rem;
+    }
+  }
+  .rd-submit-status {
+    flex: 1;
+    font-size: 0.8125rem;
+    color: var(--as-muted);
+  }
+  .rd-submit {
+    height: 3rem;
+    min-width: 10rem;
+    font-size: 0.75rem;
+  }
+  @media (max-width: 479px) {
+    .rd-submit-bar {
+      flex-direction: column-reverse;
+      align-items: stretch;
+      gap: 0.4rem;
+    }
+    .rd-submit-status:empty {
+      display: none;
+    }
+    .rd-submit {
+      width: 100%;
+    }
+  }
+
+  /* Entries list: clickable table rows, cards on a phone */
+  .rd-row {
+    cursor: pointer;
+  }
+  .rd-cards {
+    display: flex;
+    flex-direction: column;
+  }
+  .rd-cards > li + li {
+    border-top: 1px solid var(--as-line);
+  }
+  .rd-entry-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 1rem 1.25rem;
+  }
+  .rd-entry-card:active,
+  .rd-entry-card:hover {
+    background: var(--as-surface-2);
+  }
+  .rd-entry-card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .rd-entry-card-title {
+    font-size: 1rem;
+    font-weight: 500;
+  }
+  .rd-entry-card-cats {
+    font-size: 0.8125rem;
+    color: var(--as-muted);
+  }
+  .rd-entry-card-meta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.4rem 1rem;
+    font-size: 0.8125rem;
+  }
+  .rd-entry-card-meta dt,
+  .rd-details dt {
+    font-size: 0.625rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--as-muted);
+  }
+
+  /* Entry page */
+  .rd-details {
+    display: grid;
+    gap: 1rem 1.5rem;
+    padding: 1.25rem;
+  }
+  @media (min-width: 640px) {
+    .rd-details {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  .rd-details dd {
+    margin-top: 0.3rem;
+    font-size: 0.875rem;
+  }
+  .rd-notes {
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .rd-signoffs {
+    display: grid;
+  }
+  .rd-signoffs li {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.7rem 1.25rem;
+    font-size: 0.875rem;
+    color: var(--as-muted);
+  }
+  .rd-signoffs li + li {
+    border-top: 1px solid var(--as-line);
+  }
+  .rd-signoffs li[data-done="true"] {
+    color: var(--as-ink);
+  }
+  .rd-signoff-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    border: 1px solid var(--as-line-strong);
+    font-size: 0.75rem;
+  }
+  .rd-signoffs li[data-done="true"] .rd-signoff-mark {
+    border-color: var(--as-green);
+    background: var(--as-green);
+    color: #fff;
+  }
+  .rd-gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+    gap: 0.75rem;
+  }
+  .rd-gallery-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+  .rd-gallery-item img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border: 1px solid var(--as-line);
+    background: var(--as-surface-2);
+  }
+  .rd-gallery-item:hover img {
+    border-color: var(--as-ink);
+  }
+  .rd-gallery-item .rd-file-name {
+    font-size: 0.75rem;
+    color: var(--as-muted);
+  }
+}
