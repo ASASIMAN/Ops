@@ -110,21 +110,15 @@ export function EntriesList({ groups }: { groups: RdArticleGroup[] }) {
   );
 }
 
-/** Two-line preview of the latest notes, plus where it was discussed. */
+/** Short preview of the latest notes: one line in the table, two on a phone card. */
 function Brief({ entry }: { entry: RdEntry }) {
   const brief = entryBrief(entry);
-  const platforms = withOther(entry.discussionPlatforms, entry.discussionPlatformOther);
-  if (!brief && !platforms.length) return null;
+  if (!brief) return null;
   return (
     <div className="rd-brief">
-      {brief ? (
-        <p className="rd-brief-text" title={brief}>
-          {brief}
-        </p>
-      ) : (
-        <p className="rd-brief-text rd-brief-empty">No notes yet</p>
-      )}
-      {platforms.length > 0 && <p className="rd-brief-via">Via {platforms.join(", ")}</p>}
+      <p className="rd-brief-text" title={brief}>
+        {brief}
+      </p>
     </div>
   );
 }
