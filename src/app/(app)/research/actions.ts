@@ -227,3 +227,82 @@ export async function submitEntryAction(input: EntryInput): Promise<SubmitEntryR
   revalidatePath("/research/projects");
   return { ok: true, id: data.id };
 }
+
+// ------------------------------------------------------------------ delete
+
+export type DeleteResult = { ok: true; next: number | null } | { ok: false; error: string };
+
+function positiveId(raw: unknown): number | null {
+  const id = Number(raw);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+/** Removes stored files; a file that is already gone is not an error. */
+async function removeFiles(paths: string[]): Promise<void> {
+  if (!paths.length) return;
+  await createAdminClient().storage.from(RD_BUCKET).remove(paths);
+}
+
+function attachmentPaths(rows: { attachments: unknown }[]): string[] {
+  return rows.flatMap((r) =>
+    Array.isArray(r.attachments) ? (r.attachments as Attachment[]).map((a) => a?.path).filter((p): p is string => typeof p === "string") : [],
+  );
+}
+
+function revalidateRd() {
+  revalidatePath("/research/projects");
+  revalidatePath("/research/tracker-form");
+}
+
+/**
+ * Deletes one submission (update) and its files. `next` is the article's
+ * latest remaining submission, or null when none is left (the article itself
+ * stays, so it is still in the form's dropdown).
+ */
+export async function deleteEntryAction(rawId: number): Promise<DeleteResult> {
+  if (!(await getRdUser())) return { ok: false, error: NOT_ALLOWED };
+  const id = positiveId(rawId);
+  if (!id) return { ok: false, error: "That entry doesn't exist." };
+
+  const supabase = createAdminClient();
+  const { data: entry, error: readError } = await supabase.from("rd_tracking_entries").select("id, article_id, attachments").eq("id", id).maybeSingle();
+  if (isMissingTable(readError)) return { ok: false, error: NOT_SET_UP };
+  if (!entry) return { ok: false, error: "That entry was already deleted." };
+
+  const { error } = await supabase.from("rd_tracking_entries").delete().eq("id", id);
+  if (error) return { ok: false, error: "Couldn't delete the entry. Try again." };
+  await removeFiles(attachmentPaths([entry]));
+
+  const { data: next } = await supabase
+    .from("rd_tracking_entries")
+    .select("id")
+    .eq("article_id", entry.article_id)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  revalidateRd();
+  return { ok: true, next: next?.id ?? null };
+}
+
+/** Deletes an article with every submission for it and all their files. */
+export async function deleteArticleAction(rawId: number): Promise<DeleteResult> {
+  if (!(await getRdUser())) return { ok: false, error: NOT_ALLOWED };
+  const id = positiveId(rawId);
+  if (!id) return { ok: false, error: "That article doesn't exist." };
+
+  const supabase = createAdminClient();
+  const { data: entries, error: readError } = await supabase.from("rd_tracking_entries").select("attachments").eq("article_id", id);
+  if (isMissingTable(readError)) return { ok: false, error: NOT_SET_UP };
+  if (readError) return { ok: false, error: "Couldn't delete the article. Try again." };
+
+  // Entries first: the article reference is "on delete restrict".
+  const { error: entriesError } = await supabase.from("rd_tracking_entries").delete().eq("article_id", id);
+  if (entriesError) return { ok: false, error: "Couldn't delete the article's entries. Try again." };
+  const { error } = await supabase.from("rd_articles").delete().eq("id", id);
+  if (error) return { ok: false, error: "Couldn't delete the article. Try again." };
+  await removeFiles(attachmentPaths(entries ?? []));
+
+  revalidateRd();
+  return { ok: true, next: null };
+}
