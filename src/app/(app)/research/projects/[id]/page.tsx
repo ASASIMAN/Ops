@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { EmptyState, NeedsMigration } from "@/components/ui/card";
-import { RD_MIGRATION, fetchEntry, getRdUser, hasRdSchema, signAttachments } from "@/lib/research/data";
+import { RD_MIGRATION, fetchArticleEntries, fetchEntry, getRdUser, hasRdSchema, signAttachments } from "@/lib/research/data";
 import { EntryView } from "./entry-view";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +30,14 @@ export default async function EntryPage({ params }: { params: Promise<{ id: stri
   const entry = await fetchEntry(entryId);
   if (!entry) notFound();
 
-  const files = await signAttachments(entry.attachments);
-  return <EntryView entry={entry} files={files} />;
+  // Every submission for this entry's article, newest first, each with its own files.
+  const all = await fetchArticleEntries(entry.articleId);
+  const submissions = all.length ? all : [entry];
+  const signed = await Promise.all(submissions.map((s) => signAttachments(s.attachments)));
+  return (
+    <EntryView
+      articleName={entry.articleName}
+      submissions={submissions.map((s, i) => ({ entry: s, files: signed[i] }))}
+    />
+  );
 }

@@ -30,3 +30,17 @@ export function withOther(values: string[], other: string | null): string[] {
 export function signOffLabels(keys: string[]): string[] {
   return SIGN_OFFS.filter((s) => keys.includes(s.key)).map((s) => s.label);
 }
+
+/**
+ * A short, one-paragraph brief of an entry for the list: the ASASI notes,
+ * then the vendor/supplier notes, with line breaks collapsed. The list
+ * clamps it to two lines; the full text stays on the entry page.
+ */
+export function entryBrief(e: { asasiNotes: string | null; vendorNotes: string | null }, max = 220): string | null {
+  const flat = (s: string | null) => (s ?? "").replace(/\s+/g, " ").trim();
+  const asasi = flat(e.asasiNotes);
+  const vendor = flat(e.vendorNotes);
+  const text = [asasi, vendor && `Vendor: ${vendor}`].filter(Boolean).join(" · ");
+  if (!text) return null;
+  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+}

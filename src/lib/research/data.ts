@@ -122,6 +122,35 @@ export async function fetchEntry(id: number): Promise<RdEntry | null> {
   return data ? toEntry(data as unknown as EntryRow) : null;
 }
 
+/** Every submission for one article, newest first. */
+export async function fetchArticleEntries(articleId: number): Promise<RdEntry[]> {
+  const { data } = await createAdminClient()
+    .from("rd_tracking_entries")
+    .select(ENTRY_COLUMNS)
+    .eq("article_id", articleId)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false });
+  return ((data ?? []) as unknown as EntryRow[]).map(toEntry);
+}
+
+/** One article on the list: its latest submission and how many there are. */
+export interface RdArticleGroup {
+  articleId: number;
+  latest: RdEntry;
+  count: number;
+}
+
+/** Groups entries (newest first) by article, keeping the article order of their latest submission. */
+export function groupByArticle(entries: RdEntry[]): RdArticleGroup[] {
+  const groups = new Map<number, RdArticleGroup>();
+  for (const e of entries) {
+    const g = groups.get(e.articleId);
+    if (g) g.count += 1;
+    else groups.set(e.articleId, { articleId: e.articleId, latest: e, count: 1 });
+  }
+  return [...groups.values()];
+}
+
 /** Short-lived links to an entry's files: `view` opens in the browser, `download` saves under the original name. */
 export async function signAttachments(
   attachments: Attachment[],
