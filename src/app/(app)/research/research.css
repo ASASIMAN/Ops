@@ -394,6 +394,40 @@
     font-size: 0.8125rem;
     color: var(--as-muted);
   }
+  /* Short brief of an entry's notes, in the table and on phone cards */
+  .rd-article-cell {
+    min-width: 14rem;
+    max-width: 26rem;
+  }
+  .rd-brief {
+    margin-top: 0.3rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+  .rd-brief-text {
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--as-muted);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+  .rd-brief-empty {
+    font-style: italic;
+  }
+  .rd-brief-via {
+    font-size: 0.6875rem;
+    letter-spacing: 0.04em;
+    color: var(--as-muted);
+  }
+  .rd-entry-card .rd-brief {
+    margin-top: 0;
+  }
   .rd-entry-card-meta {
     display: grid;
     grid-template-columns: 1fr 1fr;
