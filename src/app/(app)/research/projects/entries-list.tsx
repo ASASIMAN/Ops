@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { RdEntry } from "@/lib/research/data";
 import { SIGN_OFFS } from "@/lib/research/options";
-import { formatDay, formatDayTime, withOther } from "../format";
+import { entryBrief, formatDay, formatDayTime, withOther } from "../format";
 import { PriorityBadge } from "../priority-badge";
 import { PaperclipIcon } from "../rd-icons";
 import { EntryRow } from "./entry-row";
@@ -27,6 +27,7 @@ export function EntriesList({ entries }: { entries: RdEntry[] }) {
                 <PriorityBadge priority={e.priority} />
               </div>
               <p className="rd-entry-card-cats">{withOther(e.categories, e.categoryOther).join(" · ")}</p>
+              <Brief entry={e} />
               <dl className="rd-entry-card-meta">
                 <div>
                   <dt>Date</dt>
@@ -68,10 +69,11 @@ export function EntriesList({ entries }: { entries: RdEntry[] }) {
           <tbody>
             {entries.map((e) => (
               <EntryRow key={e.id} href={`/research/projects/${e.id}`}>
-                <td>
+                <td className="rd-article-cell">
                   <Link href={`/research/projects/${e.id}`} className="font-medium">
                     {e.articleName}
                   </Link>
+                  <Brief entry={e} />
                 </td>
                 <td className="whitespace-nowrap">{formatDay(e.entryDate)}</td>
                 <td>{withOther(e.categories, e.categoryOther).join(", ")}</td>
@@ -100,6 +102,25 @@ export function EntriesList({ entries }: { entries: RdEntry[] }) {
         </table>
       </div>
     </section>
+  );
+}
+
+/** Two-line preview of the notes, plus where it was discussed. */
+function Brief({ entry }: { entry: RdEntry }) {
+  const brief = entryBrief(entry);
+  const platforms = withOther(entry.discussionPlatforms, entry.discussionPlatformOther);
+  if (!brief && !platforms.length) return null;
+  return (
+    <div className="rd-brief">
+      {brief ? (
+        <p className="rd-brief-text" title={brief}>
+          {brief}
+        </p>
+      ) : (
+        <p className="rd-brief-text rd-brief-empty">No notes yet</p>
+      )}
+      {platforms.length > 0 && <p className="rd-brief-via">Via {platforms.join(", ")}</p>}
+    </div>
   );
 }
 
