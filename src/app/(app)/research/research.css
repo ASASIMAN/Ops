@@ -639,6 +639,44 @@
       max-width: 100%;
     }
   }
+  /* Delete: a quiet link that asks once, inline */
+  .rd-update-foot {
+    display: flex;
+    justify-content: flex-end;
+    padding: 0 1rem 0.6rem;
+  }
+  .rd-article-tools {
+    display: flex;
+    justify-content: flex-end;
+  }
+  .rd-delete-link,
+  .rd-delete-yes {
+    font-size: 0.75rem;
+    color: var(--as-muted);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .rd-delete-link:hover {
+    color: var(--as-red);
+  }
+  .rd-delete-confirm {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.6rem;
+    font-size: 0.75rem;
+    color: var(--as-ink);
+  }
+  .rd-delete-yes {
+    font-weight: 600;
+    color: var(--as-red);
+  }
+  .rd-delete-link:disabled,
+  .rd-delete-yes:disabled {
+    opacity: 0.55;
+    cursor: progress;
+  }
+
   .rd-doc-chip-name {
     overflow: hidden;
     text-overflow: ellipsis;

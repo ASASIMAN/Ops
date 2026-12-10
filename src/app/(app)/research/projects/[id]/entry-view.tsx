@@ -3,6 +3,7 @@ import type { RdEntry } from "@/lib/research/data";
 import { SIGN_OFFS, formatBytes, isImageType, type Attachment } from "@/lib/research/options";
 import { entryBrief, formatDay, formatDayTime, withOther } from "../../format";
 import { PriorityBadge } from "../../priority-badge";
+import { DeleteArticleButton, DeleteEntryButton } from "../../delete-button";
 import { FileIcon } from "../../rd-icons";
 
 export type SignedAttachment = Attachment & { viewUrl: string | null; downloadUrl: string | null };
@@ -33,6 +34,8 @@ export function EntryView({ articleName, submissions }: { articleName: string; s
         <p className="rd-entry-head-meta">
           {total} {total === 1 ? "update" : "updates"} · last {formatDayTime(latest.createdAt)}
           {latest.submittedBy ? ` by ${latest.submittedBy}` : ""}
+          {" · "}
+          <DeleteArticleButton articleId={latest.articleId} name={articleName} updates={total} redirectTo="/research/projects" />
         </p>
       </div>
 
@@ -52,6 +55,9 @@ export function EntryView({ articleName, submissions }: { articleName: string; s
                 {i > 0 && <span className="rd-update-brief">{entryBrief(entry, 140) ?? "No notes"}</span>}
               </summary>
               <SubmissionBody entry={entry} files={files} />
+              <div className="rd-update-foot">
+                <DeleteEntryButton entryId={entry.id} onlyUpdate={total === 1} />
+              </div>
             </details>
           </li>
         ))}

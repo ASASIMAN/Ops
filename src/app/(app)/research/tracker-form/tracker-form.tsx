@@ -17,6 +17,7 @@ import {
   type Priority,
 } from "@/lib/research/options";
 import { createClient } from "@/lib/supabase/client";
+import { DeleteArticleButton } from "../delete-button";
 import { addArticleAction, prepareUploadsAction, submitEntryAction, type EntryField } from "../actions";
 import { CloseIcon, FileIcon, FlagIcon, PaperclipIcon } from "../rd-icons";
 
@@ -311,6 +312,19 @@ export function TrackerForm({ initialArticles }: { initialArticles: Article[] })
             </button>
           )}
         </div>
+        {!adding && articleId && (
+          <div className="rd-article-tools">
+            <DeleteArticleButton
+              key={articleId}
+              articleId={Number(articleId)}
+              name={articles.find((a) => String(a.id) === articleId)?.name ?? "this article"}
+              onDeleted={() => {
+                setArticles((list) => list.filter((a) => String(a.id) !== articleId));
+                setArticleId("");
+              }}
+            />
+          </div>
+        )}
         {adding && (
           <div className="rd-add-article">
             <label htmlFor="rd-new-article" className="rd-sublabel">
