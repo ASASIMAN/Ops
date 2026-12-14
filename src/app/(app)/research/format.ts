@@ -32,15 +32,16 @@ export function signOffLabels(keys: string[]): string[] {
 }
 
 /**
- * A short, one-paragraph brief of an entry for the list: the ASASI notes,
- * then the vendor/supplier notes, with line breaks collapsed. The list
- * clamps it to two lines; the full text stays on the entry page.
+ * A short, one-paragraph brief of an entry for the list: the ASASI notes
+ * when there are any, otherwise the vendor/supplier notes (marked
+ * "Vendor:" so they aren't read as ASASI's), with line breaks collapsed.
+ * The list clamps it to two lines; the full text stays on the entry page.
  */
 export function entryBrief(e: { asasiNotes: string | null; vendorNotes: string | null }, max = 220): string | null {
   const flat = (s: string | null) => (s ?? "").replace(/\s+/g, " ").trim();
   const asasi = flat(e.asasiNotes);
   const vendor = flat(e.vendorNotes);
-  const text = [asasi, vendor && `Vendor: ${vendor}`].filter(Boolean).join(" · ");
+  const text = asasi || (vendor && `Vendor: ${vendor}`);
   if (!text) return null;
   return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 }
