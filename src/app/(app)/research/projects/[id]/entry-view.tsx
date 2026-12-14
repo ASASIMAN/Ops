@@ -76,6 +76,7 @@ function SubmissionBody({ entry, files }: Submission) {
   return (
     <div className="rd-update-body">
       <dl className="rd-facts">
+        {entry.vendorName && <Fact label="Vendor/Supplier">{entry.vendorName}</Fact>}
         <Fact label="Date">{formatDay(entry.entryDate)}</Fact>
         <Fact label="Due">{formatDay(entry.dueDate)}</Fact>
         <Fact label="Priority">

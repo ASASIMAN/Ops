@@ -22,38 +22,52 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 const NOT_ALLOWED = "Your account can't use Research and Development.";
 const NOT_SET_UP = "Not set up yet - run supabase/migrations/0055_rd_tracking.sql in the Supabase SQL editor.";
+const VENDORS_NOT_SET_UP = "Vendors aren't set up yet - run supabase/migrations/0057_rd_vendors.sql in the Supabase SQL editor.";
 
 /** Postgres "relation does not exist" / PostgREST "not in the schema cache": the migration hasn't been run. */
 function isMissingTable(error: { code?: string; message?: string } | null): boolean {
   return !!error && (error.code === "42P01" || error.code === "PGRST205" || /does not exist|schema cache/i.test(error.message ?? ""));
 }
 
-// ---------------------------------------------------------------- articles
+// ------------------------------------------------- articles and vendors
 
-export type AddArticleResult = { ok: true; article: { id: number; name: string } } | { ok: false; error: string };
+export type SavedItem = { id: number; name: string };
+export type AddSavedResult = { ok: true; item: SavedItem } | { ok: false; error: string };
 
-/** Saves a new article (or finds the one already saved under that name) for the dropdown. */
-export async function addArticleAction(rawName: string): Promise<AddArticleResult> {
+/**
+ * Saves a name to one of the form's saved lists (or finds the one already
+ * saved under that name, ignoring case) so it's in the dropdown for every
+ * later form.
+ */
+async function addSaved(table: "rd_articles" | "rd_vendors", noun: string, notSetUp: string, rawName: string): Promise<AddSavedResult> {
   const user = await getRdUser();
   if (!user) return { ok: false, error: NOT_ALLOWED };
   const name = String(rawName ?? "").replace(/\s+/g, " ").trim();
-  if (!name) return { ok: false, error: "Enter the article name." };
-  if (name.length > 120) return { ok: false, error: "Keep the article name under 120 characters." };
+  if (!name) return { ok: false, error: `Enter the ${noun} name.` };
+  if (name.length > 120) return { ok: false, error: `Keep the ${noun} name under 120 characters.` };
 
   const supabase = createAdminClient();
-  const { data, error } = await supabase.from("rd_articles").insert({ name, created_by: user.email }).select("id, name").single();
+  const { data, error } = await supabase.from(table).insert({ name, created_by: user.email }).select("id, name").single();
   if (!error && data) {
     revalidatePath("/research/tracker-form");
-    return { ok: true, article: data };
+    return { ok: true, item: data };
   }
-  if (isMissingTable(error)) return { ok: false, error: NOT_SET_UP };
+  if (isMissingTable(error)) return { ok: false, error: notSetUp };
   if (error?.code === "23505") {
     // Already saved (names are unique ignoring case) - select that one instead.
-    const { data: existing } = await supabase.from("rd_articles").select("id, name");
+    const { data: existing } = await supabase.from(table).select("id, name");
     const match = (existing ?? []).find((a) => a.name.trim().toLowerCase() === name.toLowerCase());
-    if (match) return { ok: true, article: match };
+    if (match) return { ok: true, item: match };
   }
-  return { ok: false, error: "Couldn't save the article. Try again." };
+  return { ok: false, error: `Couldn't save the ${noun}. Try again.` };
+}
+
+export async function addArticleAction(rawName: string): Promise<AddSavedResult> {
+  return addSaved("rd_articles", "article", NOT_SET_UP, rawName);
+}
+
+export async function addVendorAction(rawName: string): Promise<AddSavedResult> {
+  return addSaved("rd_vendors", "vendor/supplier", VENDORS_NOT_SET_UP, rawName);
 }
 
 // ------------------------------------------------------------- attachments
@@ -111,6 +125,8 @@ function safeFileName(name: string): string {
 
 export interface EntryInput {
   articleId: number | null;
+  /** Optional. */
+  vendorId: number | null;
   entryDate: string;
   categories: string[];
   categoryOther: string;
@@ -125,7 +141,7 @@ export interface EntryInput {
   attachments: { path: string; name: string }[];
 }
 
-export type EntryField = "article" | "date" | "category" | "dueDate" | "attachments";
+export type EntryField = "article" | "vendor" | "date" | "category" | "dueDate" | "attachments";
 export type SubmitEntryResult =
   | { ok: true; id: number }
   | { ok: false; error: string; fieldErrors?: Partial<Record<EntryField, string>> };
@@ -151,6 +167,8 @@ export async function submitEntryAction(input: EntryInput): Promise<SubmitEntryR
   const fieldErrors: Partial<Record<EntryField, string>> = {};
   const articleId = Number(input?.articleId);
   if (!Number.isInteger(articleId) || articleId <= 0) fieldErrors.article = "Choose an article.";
+  const vendorId = input?.vendorId == null || (input.vendorId as unknown) === "" ? null : Number(input.vendorId);
+  if (vendorId !== null && !(Number.isInteger(vendorId) && vendorId > 0)) fieldErrors.vendor = "Choose a vendor/supplier from the list.";
   const entryDate = String(input?.entryDate ?? "");
   if (!isRealDate(entryDate)) fieldErrors.date = "Choose a date.";
   const dueDate = String(input?.dueDate ?? "");
@@ -202,6 +220,11 @@ export async function submitEntryAction(input: EntryInput): Promise<SubmitEntryR
   const { data: article, error: articleError } = await supabase.from("rd_articles").select("id").eq("id", articleId).maybeSingle();
   if (isMissingTable(articleError)) return { ok: false, error: NOT_SET_UP };
   if (!article) return { ok: false, error: "Check the highlighted fields.", fieldErrors: { article: "That article no longer exists. Choose another." } };
+  if (vendorId !== null) {
+    const { data: vendor, error: vendorError } = await supabase.from("rd_vendors").select("id").eq("id", vendorId).maybeSingle();
+    if (isMissingTable(vendorError)) return { ok: false, error: VENDORS_NOT_SET_UP };
+    if (!vendor) return { ok: false, error: "Check the highlighted fields.", fieldErrors: { vendor: "That vendor/supplier no longer exists. Choose another." } };
+  }
 
   const { data, error } = await supabase
     .from("rd_tracking_entries")
@@ -219,6 +242,8 @@ export async function submitEntryAction(input: EntryInput): Promise<SubmitEntryR
       attachments,
       sign_offs: signOffs,
       submitted_by: user.email,
+      // Only sent when chosen, so the form still saves before migration 0057.
+      ...(vendorId !== null ? { vendor_id: vendorId } : {}),
     })
     .select("id")
     .single();
@@ -302,6 +327,20 @@ export async function deleteArticleAction(rawId: number): Promise<DeleteResult> 
   const { error } = await supabase.from("rd_articles").delete().eq("id", id);
   if (error) return { ok: false, error: "Couldn't delete the article. Try again." };
   await removeFiles(attachmentPaths(entries ?? []));
+
+  revalidateRd();
+  return { ok: true, next: null };
+}
+
+/** Deletes a saved vendor/supplier. Its entries stay; they just no longer name a vendor. */
+export async function deleteVendorAction(rawId: number): Promise<DeleteResult> {
+  if (!(await getRdUser())) return { ok: false, error: NOT_ALLOWED };
+  const id = positiveId(rawId);
+  if (!id) return { ok: false, error: "That vendor/supplier doesn't exist." };
+
+  const { error } = await createAdminClient().from("rd_vendors").delete().eq("id", id);
+  if (isMissingTable(error)) return { ok: false, error: VENDORS_NOT_SET_UP };
+  if (error) return { ok: false, error: "Couldn't delete the vendor/supplier. Try again." };
 
   revalidateRd();
   return { ok: true, next: null };

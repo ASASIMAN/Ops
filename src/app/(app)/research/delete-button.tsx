@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { deleteArticleAction, deleteEntryAction, type DeleteResult } from "./actions";
+import { deleteArticleAction, deleteEntryAction, deleteVendorAction, type DeleteResult } from "./actions";
 
 /**
  * A small "Delete" link that asks once, inline, before deleting:
@@ -111,6 +111,22 @@ export function DeleteArticleButton({
       onDone={() => {
         onDeleted?.();
         if (redirectTo) router.replace(redirectTo);
+        router.refresh();
+      }}
+    />
+  );
+}
+
+/** Deletes a saved vendor/supplier from the form's list; entries that named it keep everything else. */
+export function DeleteVendorButton({ vendorId, name, onDeleted }: { vendorId: number; name: string; onDeleted?: () => void }) {
+  const router = useRouter();
+  return (
+    <ConfirmDelete
+      label="Delete vendor/supplier"
+      question={`Delete ${name} from the list? Entries that name it keep their notes and files.`}
+      run={() => deleteVendorAction(vendorId)}
+      onDone={() => {
+        onDeleted?.();
         router.refresh();
       }}
     />
