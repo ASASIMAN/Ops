@@ -33,6 +33,7 @@ export function EntriesList({ groups }: { groups: RdArticleGroup[] }) {
               <Brief entry={e} />
               <p className="rd-entry-card-line">
                 {[
+                  e.vendorName,
                   withOther(e.categories, e.categoryOther).join(", "),
                   e.dueDate ? `Due ${formatDay(e.dueDate)}` : null,
                   `Signed ${signOffSummary(e).replace(" of ", "/")}`,
@@ -53,6 +54,7 @@ export function EntriesList({ groups }: { groups: RdArticleGroup[] }) {
           <thead>
             <tr>
               <th>Article</th>
+              <th>Vendor/Supplier</th>
               <th>Date</th>
               <th>Category</th>
               <th>Priority</th>
@@ -72,6 +74,7 @@ export function EntriesList({ groups }: { groups: RdArticleGroup[] }) {
                   {count > 1 && <span className="rd-updates-count">{count} updates</span>}
                   <Brief entry={e} />
                 </td>
+                <td>{e.vendorName ?? "-"}</td>
                 <td className="whitespace-nowrap">{formatDay(e.entryDate)}</td>
                 <td>{withOther(e.categories, e.categoryOther).join(", ")}</td>
                 <td>

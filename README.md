@@ -1008,7 +1008,8 @@ every KOL it lists (`src/lib/marketing/kol-sync.ts`, `kol-sheet.ts`):
 
 - **Project Tracker Form** (`/research/tracker-form`): the R&D Tracking Form -
   article (picked from a saved list; "+ Add article" saves a new one to
-  `rd_articles` for every later form), date, category, discussion platform,
+  `rd_articles` for every later form), vendor/supplier (optional; same
+  picker, saved to `rd_vendors`), date, category, discussion platform,
   ASASI and vendor/supplier notes, priority (yellow flag = normal, red flag =
   urgent), due date, attachments and sign-off.
 - **R&D Project Tracking** (`/research/projects`): every entry, newest first
@@ -1017,6 +1018,10 @@ every KOL it lists (`src/lib/marketing/kol-sync.ts`, `kol-sheet.ts`):
 - Needs `supabase/migrations/0055_rd_tracking.sql` (tables `rd_articles` and
   `rd_tracking_entries`, plus the private Storage bucket `rd-attachments`).
   Until it's run, both pages say "Not set up yet".
+- Vendor/Supplier needs `supabase/migrations/0057_rd_vendors.sql` (table
+  `rd_vendors` and `rd_tracking_entries.vendor_id`). Before it's run the form
+  works without that field and says which file to run. Deleting a vendor
+  keeps its entries, just without a vendor.
 - Attachments go straight from the browser to Storage with one-time signed
   upload URLs the server hands out after its role check (so phone photos
   don't hit the 1 MB Server Action limit); the entry page shows them through

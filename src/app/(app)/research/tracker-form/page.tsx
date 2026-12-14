@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState, NeedsMigration } from "@/components/ui/card";
-import { RD_MIGRATION, fetchArticles, getRdUser, hasRdSchema } from "@/lib/research/data";
+import { RD_MIGRATION, RD_VENDOR_MIGRATION, fetchArticles, fetchVendors, getRdUser, hasRdSchema, hasVendorSchema } from "@/lib/research/data";
 import { TrackerForm } from "./tracker-form";
 
 export const dynamic = "force-dynamic";
@@ -17,8 +17,10 @@ export default async function TrackerFormPage() {
     );
   }
 
-  const schemaOk = await hasRdSchema();
-  const articles = schemaOk ? await fetchArticles() : [];
+  const [schemaOk, vendorsOk] = await Promise.all([hasRdSchema(), hasVendorSchema()]);
+  const [articles, vendors] = schemaOk
+    ? await Promise.all([fetchArticles(), vendorsOk ? fetchVendors() : Promise.resolve(null)])
+    : [[], null];
 
   return (
     <>
@@ -36,9 +38,17 @@ export default async function TrackerFormPage() {
       </div>
 
       {schemaOk ? (
-        <section className="as-card rd-form-card">
-          <TrackerForm initialArticles={articles} />
-        </section>
+        <>
+          {!vendorsOk && (
+            <p className="as-notice rd-form-card mb-4">
+              The Vendor/Supplier field turns on once <code className="font-mono text-xs">{RD_VENDOR_MIGRATION}</code> has
+              been run in Supabase. Everything else on the form works now.
+            </p>
+          )}
+          <section className="as-card rd-form-card">
+            <TrackerForm initialArticles={articles} initialVendors={vendors} />
+          </section>
+        </>
       ) : (
         <section className="as-card">
           <NeedsMigration file={RD_MIGRATION} />

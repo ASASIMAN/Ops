@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { canAccessModule } from "@/components/shell/nav-config";
 import { getShellContext } from "@/lib/shell/context";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -11,6 +12,7 @@ import { RD_BUCKET, type Attachment, type Priority } from "./options";
 
 export const RD_MODULE = "research_development";
 export const RD_MIGRATION = "supabase/migrations/0055_rd_tracking.sql";
+export const RD_VENDOR_MIGRATION = "supabase/migrations/0057_rd_vendors.sql";
 
 export interface RdUser {
   email: string;
@@ -34,6 +36,20 @@ export async function hasRdSchema(): Promise<boolean> {
   return !entries.error && !articles.error;
 }
 
+/**
+ * False until migration 0057 (Vendor/Supplier) has been run. Checked once per
+ * request: every entry query below picks its columns from it, so the pages
+ * keep working before the migration, just without vendors.
+ */
+export const hasVendorSchema = cache(async (): Promise<boolean> => {
+  const supabase = createAdminClient();
+  const [vendors, column] = await Promise.all([
+    supabase.from("rd_vendors").select("id").limit(1),
+    supabase.from("rd_tracking_entries").select("vendor_id").limit(1),
+  ]);
+  return !vendors.error && !column.error;
+});
+
 export interface RdArticle {
   id: number;
   name: string;
@@ -44,10 +60,19 @@ export async function fetchArticles(): Promise<RdArticle[]> {
   return (data ?? []) as RdArticle[];
 }
 
+export type RdVendor = RdArticle;
+
+export async function fetchVendors(): Promise<RdVendor[]> {
+  const { data } = await createAdminClient().from("rd_vendors").select("id, name").order("name");
+  return (data ?? []) as RdVendor[];
+}
+
 export interface RdEntry {
   id: number;
   articleId: number;
   articleName: string;
+  vendorId: number | null;
+  vendorName: string | null;
   entryDate: string;
   categories: string[];
   categoryOther: string | null;
@@ -66,6 +91,10 @@ export interface RdEntry {
 const ENTRY_COLUMNS =
   "id, article_id, entry_date, categories, category_other, discussion_platforms, discussion_platform_other, asasi_notes, vendor_notes, priority, due_date, attachments, sign_offs, submitted_by, created_at, rd_articles ( name )";
 
+async function entryColumns(): Promise<string> {
+  return (await hasVendorSchema()) ? `${ENTRY_COLUMNS}, vendor_id, rd_vendors ( name )` : ENTRY_COLUMNS;
+}
+
 type EntryRow = {
   id: number;
   article_id: number;
@@ -83,6 +112,8 @@ type EntryRow = {
   submitted_by: string | null;
   created_at: string;
   rd_articles: { name: string } | null;
+  vendor_id?: number | null;
+  rd_vendors?: { name: string } | null;
 };
 
 function toEntry(r: EntryRow): RdEntry {
@@ -90,6 +121,8 @@ function toEntry(r: EntryRow): RdEntry {
     id: r.id,
     articleId: r.article_id,
     articleName: r.rd_articles?.name ?? "Unknown article",
+    vendorId: r.vendor_id ?? null,
+    vendorName: r.rd_vendors?.name ?? null,
     entryDate: r.entry_date,
     categories: r.categories ?? [],
     categoryOther: r.category_other,
@@ -110,7 +143,7 @@ function toEntry(r: EntryRow): RdEntry {
 export async function fetchEntries(): Promise<{ entries: RdEntry[]; error: string | null }> {
   const { data, error } = await createAdminClient()
     .from("rd_tracking_entries")
-    .select(ENTRY_COLUMNS)
+    .select(await entryColumns())
     .order("created_at", { ascending: false })
     .order("id", { ascending: false });
   if (error) return { entries: [], error: error.message };
@@ -118,7 +151,7 @@ export async function fetchEntries(): Promise<{ entries: RdEntry[]; error: strin
 }
 
 export async function fetchEntry(id: number): Promise<RdEntry | null> {
-  const { data } = await createAdminClient().from("rd_tracking_entries").select(ENTRY_COLUMNS).eq("id", id).maybeSingle();
+  const { data } = await createAdminClient().from("rd_tracking_entries").select(await entryColumns()).eq("id", id).maybeSingle();
   return data ? toEntry(data as unknown as EntryRow) : null;
 }
 
@@ -126,7 +159,7 @@ export async function fetchEntry(id: number): Promise<RdEntry | null> {
 export async function fetchArticleEntries(articleId: number): Promise<RdEntry[]> {
   const { data } = await createAdminClient()
     .from("rd_tracking_entries")
-    .select(ENTRY_COLUMNS)
+    .select(await entryColumns())
     .eq("article_id", articleId)
     .order("created_at", { ascending: false })
     .order("id", { ascending: false });

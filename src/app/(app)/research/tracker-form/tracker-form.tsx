@@ -17,14 +17,17 @@ import {
   type Priority,
 } from "@/lib/research/options";
 import { createClient } from "@/lib/supabase/client";
-import { DeleteArticleButton } from "../delete-button";
-import { addArticleAction, prepareUploadsAction, submitEntryAction, type EntryField } from "../actions";
+import { DeleteArticleButton, DeleteVendorButton } from "../delete-button";
+import {
+  addArticleAction,
+  addVendorAction,
+  prepareUploadsAction,
+  submitEntryAction,
+  type EntryField,
+  type SavedItem,
+} from "../actions";
 import { CloseIcon, FileIcon, FlagIcon, PaperclipIcon } from "../rd-icons";
-
-interface Article {
-  id: number;
-  name: string;
-}
+import { SavedListField } from "./saved-list-field";
 
 interface PickedFile {
   id: string;
@@ -36,7 +39,7 @@ interface PickedFile {
 
 type Errors = Partial<Record<EntryField, string>>;
 
-const ERROR_ORDER: EntryField[] = ["article", "date", "category", "dueDate", "attachments"];
+const ERROR_ORDER: EntryField[] = ["article", "vendor", "date", "category", "dueDate", "attachments"];
 
 function toggle(list: string[], value: string): string[] {
   return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
@@ -48,9 +51,18 @@ function toggle(list: string[], value: string): string[] {
  * URLs from the server), then saves the entry, then shows a confirmation and
  * starts a fresh form.
  */
-export function TrackerForm({ initialArticles }: { initialArticles: Article[] }) {
+export function TrackerForm({
+  initialArticles,
+  initialVendors,
+}: {
+  initialArticles: SavedItem[];
+  /** null = migration 0057 hasn't been run, so there's no Vendor/Supplier field yet. */
+  initialVendors: SavedItem[] | null;
+}) {
   const [articles, setArticles] = useState(initialArticles);
   const [articleId, setArticleId] = useState("");
+  const [vendors, setVendors] = useState(initialVendors ?? []);
+  const [vendorId, setVendorId] = useState("");
   const [date, setDate] = useState(() => baliDate());
   const [categories, setCategories] = useState<string[]>([]);
   const [categoryOtherOn, setCategoryOtherOn] = useState(false);
@@ -72,16 +84,9 @@ export function TrackerForm({ initialArticles }: { initialArticles: Article[] })
   const [isPending, startTransition] = useTransition();
   const busy = isPending || phase !== null;
 
-  // "+ Add article"
-  const [adding, setAdding] = useState(false);
-  const [newArticle, setNewArticle] = useState("");
-  const [articleSaving, setArticleSaving] = useState(false);
-  const [articleError, setArticleError] = useState<string | null>(null);
-
   const fieldRefs = useRef<Partial<Record<EntryField, HTMLElement | null>>>({});
   const topRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const newArticleRef = useRef<HTMLInputElement>(null);
 
   // Thumbnails are object URLs; free them when the form goes away.
   const filesRef = useRef(files);
@@ -89,10 +94,6 @@ export function TrackerForm({ initialArticles }: { initialArticles: Article[] })
     filesRef.current = files;
   }, [files]);
   useEffect(() => () => filesRef.current.forEach((f) => f.previewUrl && URL.revokeObjectURL(f.previewUrl)), []);
-
-  useEffect(() => {
-    if (adding) newArticleRef.current?.focus();
-  }, [adding]);
 
   const clearError = (field: EntryField) => setErrors((e) => (e[field] ? { ...e, [field]: undefined } : e));
 
@@ -147,34 +148,10 @@ export function TrackerForm({ initialArticles }: { initialArticles: Article[] })
     clearError("attachments");
   }
 
-  async function saveArticle() {
-    if (!newArticle.trim()) {
-      setArticleError("Enter the article name.");
-      newArticleRef.current?.focus();
-      return;
-    }
-    setArticleSaving(true);
-    setArticleError(null);
-    const result = await addArticleAction(newArticle);
-    setArticleSaving(false);
-    if (!result.ok) {
-      setArticleError(result.error);
-      return;
-    }
-    setArticles((list) =>
-      list.some((a) => a.id === result.article.id)
-        ? list
-        : [...list, result.article].sort((a, b) => a.name.localeCompare(b.name)),
-    );
-    setArticleId(String(result.article.id));
-    clearError("article");
-    setNewArticle("");
-    setAdding(false);
-  }
-
   function resetForm() {
     files.forEach((f) => f.previewUrl && URL.revokeObjectURL(f.previewUrl));
     setArticleId("");
+    setVendorId("");
     setDate(baliDate());
     setCategories([]);
     setCategoryOtherOn(false);
@@ -227,6 +204,7 @@ export function TrackerForm({ initialArticles }: { initialArticles: Article[] })
         setPhase("Saving…");
         const result = await submitEntryAction({
           articleId: Number(articleId),
+          vendorId: vendorId ? Number(vendorId) : null,
           entryDate: date,
           categories,
           categoryOther: categoryOtherOn ? categoryOther : "",
@@ -279,108 +257,47 @@ export function TrackerForm({ initialArticles }: { initialArticles: Article[] })
       </div>
 
       {/* Article */}
-      <div className="rd-field">
-        <label htmlFor="rd-article" className="rd-label">
-          Article <span className="rd-required" aria-hidden>*</span>
-        </label>
-        <div className="rd-inline">
-          <select
-            id="rd-article"
-            ref={(el) => {
-              fieldRefs.current.article = el;
-            }}
-            className="as-input rd-input"
-            value={articleId}
-            required
-            aria-invalid={!!errors.article || undefined}
-            aria-describedby={errorId("article")}
-            onChange={(e) => {
-              setArticleId(e.target.value);
-              clearError("article");
-            }}
-          >
-            <option value="">{articles.length ? "Choose an article" : "No articles yet - add one"}</option>
-            {articles.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-          {!adding && (
-            <button type="button" className="as-btn as-btn-quiet rd-tap" onClick={() => setAdding(true)}>
-              + Add article
-            </button>
-          )}
-        </div>
-        {!adding && articleId && (
-          <div className="rd-article-tools">
-            <DeleteArticleButton
-              key={articleId}
-              articleId={Number(articleId)}
-              name={articles.find((a) => String(a.id) === articleId)?.name ?? "this article"}
-              onDeleted={() => {
-                setArticles((list) => list.filter((a) => String(a.id) !== articleId));
-                setArticleId("");
-              }}
-            />
-          </div>
-        )}
-        {adding && (
-          <div className="rd-add-article">
-            <label htmlFor="rd-new-article" className="rd-sublabel">
-              New article name
-            </label>
-            <div className="rd-inline">
-              <input
-                id="rd-new-article"
-                ref={newArticleRef}
-                className="as-input rd-input"
-                value={newArticle}
-                maxLength={120}
-                autoComplete="off"
-                aria-invalid={!!articleError || undefined}
-                aria-describedby={articleError ? "rd-error-new-article" : undefined}
-                onChange={(e) => {
-                  setNewArticle(e.target.value);
-                  setArticleError(null);
-                }}
-                onKeyDown={(e) => {
-                  // Enter saves the article, not the whole form.
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    void saveArticle();
-                  }
-                  if (e.key === "Escape") setAdding(false);
-                }}
-              />
-              <button type="button" className="as-btn rd-tap" onClick={() => void saveArticle()} disabled={articleSaving}>
-                {articleSaving ? "Saving…" : "Save"}
-              </button>
-              <button
-                type="button"
-                className="as-btn as-btn-quiet rd-tap"
-                onClick={() => {
-                  setAdding(false);
-                  setNewArticle("");
-                  setArticleError(null);
-                }}
-              >
-                Cancel
-              </button>
-            </div>
-            {articleError && (
-              <p id="rd-error-new-article" className="rd-error">
-                {articleError}
-              </p>
-            )}
-          </div>
-        )}
-        {errors.article && (
-          <p id="rd-error-article" className="rd-error">
-            {errors.article}
-          </p>
-        )}
-      </div>
+      <SavedListField
+        id="rd-article"
+        label="Article"
+        noun="article"
+        required
+        items={articles}
+        setItems={setArticles}
+        value={articleId}
+        onChange={(v) => {
+          setArticleId(v);
+          clearError("article");
+        }}
+        add={addArticleAction}
+        deleteTool={(a, onDeleted) => <DeleteArticleButton key={a.id} articleId={a.id} name={a.name} onDeleted={onDeleted} />}
+        error={errors.article}
+        selectRef={(el) => {
+          fieldRefs.current.article = el;
+        }}
+      />
+
+      {/* Vendor / Supplier */}
+      {initialVendors !== null && (
+        <SavedListField
+          id="rd-vendor"
+          label="Vendor/Supplier"
+          noun="vendor/supplier"
+          items={vendors}
+          setItems={setVendors}
+          value={vendorId}
+          onChange={(v) => {
+            setVendorId(v);
+            clearError("vendor");
+          }}
+          add={addVendorAction}
+          deleteTool={(v, onDeleted) => <DeleteVendorButton key={v.id} vendorId={v.id} name={v.name} onDeleted={onDeleted} />}
+          error={errors.vendor}
+          selectRef={(el) => {
+            fieldRefs.current.vendor = el;
+          }}
+        />
+      )}
 
       {/* Dates */}
       <div className="rd-two">
