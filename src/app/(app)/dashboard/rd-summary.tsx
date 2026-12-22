@@ -12,14 +12,14 @@ import { PriorityBadge } from "../research/priority-badge";
  * (the "rd" role): where R&D stands, and the articles updated most recently.
  */
 export async function RdSummary({ today }: { today: string }) {
-  if (!(await hasRdSchema())) {
+  const [schemaOk, { entries, error }] = await Promise.all([hasRdSchema(), fetchEntries()]);
+  if (!schemaOk) {
     return (
       <section className="as-card">
         <NeedsMigration file={RD_MIGRATION} />
       </section>
     );
   }
-  const { entries, error } = await fetchEntries();
   if (error) {
     return (
       <div className="as-notice as-notice-bad" role="alert">

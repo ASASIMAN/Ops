@@ -8,7 +8,8 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "R&D Project Tracking" };
 
 export default async function ProjectsPage() {
-  const user = await getRdUser();
+  // The entries load at the same time as the sign-in check, not after it.
+  const [user, schemaOk, loaded] = await Promise.all([getRdUser(), hasRdSchema(), fetchEntries()]);
   if (!user) {
     return (
       <EmptyState title="Not part of your role">
@@ -17,8 +18,7 @@ export default async function ProjectsPage() {
     );
   }
 
-  const schemaOk = await hasRdSchema();
-  const { entries, error } = schemaOk ? await fetchEntries() : { entries: [], error: null };
+  const { entries, error } = schemaOk ? loaded : { entries: [], error: null };
 
   return (
     <>

@@ -643,8 +643,24 @@
   /* Delete: a quiet link that asks once, inline */
   .rd-update-foot {
     display: flex;
-    justify-content: flex-end;
-    padding: 0 1rem 0.6rem;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0 1rem 0.75rem;
+  }
+  .rd-edit-btn {
+    min-height: 2.25rem;
+  }
+  @media (max-width: 639px) {
+    /* A comfortable thumb target on a phone. */
+    .rd-edit-btn {
+      min-height: 2.75rem;
+      padding: 0 1rem;
+    }
+  }
+  .rd-cancel {
+    min-width: 7rem;
   }
   .rd-article-tools {
     display: flex;

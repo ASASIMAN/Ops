@@ -4,7 +4,7 @@ import { SIGN_OFFS, formatBytes, isImageType, type Attachment } from "@/lib/rese
 import { entryBrief, formatDay, formatDayTime, withOther } from "../../format";
 import { PriorityBadge } from "../../priority-badge";
 import { DeleteArticleButton, DeleteEntryButton } from "../../delete-button";
-import { FileIcon } from "../../rd-icons";
+import { FileIcon, PencilIcon } from "../../rd-icons";
 
 export type SignedAttachment = Attachment & { viewUrl: string | null; downloadUrl: string | null };
 
@@ -18,7 +18,16 @@ export interface Submission {
  * first, one compact card each. The latest is open; earlier ones are
  * collapsed to a one-line summary and expand on tap.
  */
-export function EntryView({ articleName, submissions }: { articleName: string; submissions: Submission[] }) {
+export function EntryView({
+  articleName,
+  submissions,
+  saved = false,
+}: {
+  articleName: string;
+  submissions: Submission[];
+  /** Just came back from editing an update. */
+  saved?: boolean;
+}) {
   const latest = submissions[0].entry;
   const total = submissions.length;
   return (
@@ -39,6 +48,12 @@ export function EntryView({ articleName, submissions }: { articleName: string; s
         </p>
       </div>
 
+      {saved && (
+        <p className="as-notice as-notice-good mb-4" role="status">
+          Changes saved.
+        </p>
+      )}
+
       <ol className="rd-updates">
         {submissions.map(({ entry, files }, i) => (
           <li key={entry.id} id={`update-${entry.id}`}>
@@ -56,6 +71,10 @@ export function EntryView({ articleName, submissions }: { articleName: string; s
               </summary>
               <SubmissionBody entry={entry} files={files} />
               <div className="rd-update-foot">
+                <Link href={`/research/projects/${entry.id}/edit`} className="as-btn as-btn-quiet as-btn-sm rd-edit-btn">
+                  <PencilIcon className="h-3.5 w-3.5" />
+                  Edit update
+                </Link>
                 <DeleteEntryButton entryId={entry.id} onlyUpdate={total === 1} />
               </div>
             </details>

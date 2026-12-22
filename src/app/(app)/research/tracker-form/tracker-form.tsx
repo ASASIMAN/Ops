@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import {
   ATTACHMENT_ACCEPT,
@@ -23,6 +24,7 @@ import {
   addVendorAction,
   prepareUploadsAction,
   submitEntryAction,
+  updateEntryAction,
   type EntryField,
   type SavedItem,
 } from "../actions";
@@ -39,6 +41,34 @@ interface PickedFile {
 
 type Errors = Partial<Record<EntryField, string>>;
 
+/** A file already saved on the entry being edited, with a short-lived link for its thumbnail. */
+export interface ExistingFile {
+  path: string;
+  name: string;
+  type: string;
+  size: number;
+  viewUrl: string | null;
+}
+
+export interface EditTarget {
+  id: number;
+  entry: {
+    articleId: number;
+    vendorId: number | null;
+    entryDate: string;
+    categories: string[];
+    categoryOther: string | null;
+    discussionPlatforms: string[];
+    discussionPlatformOther: string | null;
+    asasiNotes: string | null;
+    vendorNotes: string | null;
+    priority: Priority;
+    dueDate: string | null;
+    signOffs: string[];
+  };
+  files: ExistingFile[];
+}
+
 const ERROR_ORDER: EntryField[] = ["article", "vendor", "date", "category", "dueDate", "attachments"];
 
 function toggle(list: string[], value: string): string[] {
@@ -54,28 +84,35 @@ function toggle(list: string[], value: string): string[] {
 export function TrackerForm({
   initialArticles,
   initialVendors,
+  edit,
 }: {
   initialArticles: SavedItem[];
   /** null = migration 0057 hasn't been run, so there's no Vendor/Supplier field yet. */
   initialVendors: SavedItem[] | null;
+  /** Editing an existing entry: the form starts from its values and saves changes to it. */
+  edit?: EditTarget;
 }) {
+  const router = useRouter();
+  const start = edit?.entry;
   const [articles, setArticles] = useState(initialArticles);
-  const [articleId, setArticleId] = useState("");
+  const [articleId, setArticleId] = useState(start ? String(start.articleId) : "");
   const [vendors, setVendors] = useState(initialVendors ?? []);
-  const [vendorId, setVendorId] = useState("");
-  const [date, setDate] = useState(() => baliDate());
-  const [categories, setCategories] = useState<string[]>([]);
-  const [categoryOtherOn, setCategoryOtherOn] = useState(false);
-  const [categoryOther, setCategoryOther] = useState("");
-  const [platforms, setPlatforms] = useState<string[]>([]);
-  const [platformOtherOn, setPlatformOtherOn] = useState(false);
-  const [platformOther, setPlatformOther] = useState("");
-  const [asasiNotes, setAsasiNotes] = useState("");
-  const [vendorNotes, setVendorNotes] = useState("");
-  const [priority, setPriority] = useState<Priority>("normal");
-  const [dueDate, setDueDate] = useState("");
+  const [vendorId, setVendorId] = useState(start?.vendorId ? String(start.vendorId) : "");
+  const [date, setDate] = useState(() => start?.entryDate ?? baliDate());
+  const [categories, setCategories] = useState<string[]>(start?.categories ?? []);
+  const [categoryOtherOn, setCategoryOtherOn] = useState(!!start?.categoryOther);
+  const [categoryOther, setCategoryOther] = useState(start?.categoryOther ?? "");
+  const [platforms, setPlatforms] = useState<string[]>(start?.discussionPlatforms ?? []);
+  const [platformOtherOn, setPlatformOtherOn] = useState(!!start?.discussionPlatformOther);
+  const [platformOther, setPlatformOther] = useState(start?.discussionPlatformOther ?? "");
+  const [asasiNotes, setAsasiNotes] = useState(start?.asasiNotes ?? "");
+  const [vendorNotes, setVendorNotes] = useState(start?.vendorNotes ?? "");
+  const [priority, setPriority] = useState<Priority>(start?.priority ?? "normal");
+  const [dueDate, setDueDate] = useState(start?.dueDate ?? "");
   const [files, setFiles] = useState<PickedFile[]>([]);
-  const [signOffs, setSignOffs] = useState<string[]>([]);
+  /** Editing: the entry's current files still on it (removing one here deletes it on save). */
+  const [existing, setExisting] = useState<ExistingFile[]>(edit?.files ?? []);
+  const [signOffs, setSignOffs] = useState<string[]>(start?.signOffs ?? []);
 
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -125,7 +162,7 @@ export function TrackerForm({
       const contentType = attachmentContentType(file.name, file.type);
       if (!contentType) rejected.push(`${file.name} isn't a photo, PDF, Word or Excel file`);
       else if (file.size > MAX_ATTACHMENT_BYTES) rejected.push(`${file.name} is over 20 MB`);
-      else if (files.length + next.length >= MAX_ATTACHMENTS) rejected.push(`${file.name} wasn't added (up to ${MAX_ATTACHMENTS} files)`);
+      else if (existing.length + files.length + next.length >= MAX_ATTACHMENTS) rejected.push(`${file.name} wasn't added (up to ${MAX_ATTACHMENTS} files)`);
       else
         next.push({
           id: `${file.name}-${file.size}-${file.lastModified}-${Math.random().toString(36).slice(2)}`,
@@ -202,7 +239,7 @@ export function TrackerForm({
         }
 
         setPhase("Saving…");
-        const result = await submitEntryAction({
+        const input = {
           articleId: Number(articleId),
           vendorId: vendorId ? Number(vendorId) : null,
           entryDate: date,
@@ -216,13 +253,21 @@ export function TrackerForm({
           dueDate,
           signOffs,
           attachments: uploaded,
-        });
+        };
+        const result = edit
+          ? await updateEntryAction(edit.id, { ...input, keepAttachments: existing.map((f) => f.path) })
+          : await submitEntryAction(input);
         if (!result.ok) {
           setFormError(result.error);
           if (result.fieldErrors) showErrors(result.fieldErrors);
           return;
         }
 
+        if (edit) {
+          // Back to the entry, which says the changes were saved.
+          router.push(`/research/projects/${result.id}?saved=1#update-${result.id}`);
+          return;
+        }
         const articleName = articles.find((a) => String(a.id) === articleId)?.name ?? "the article";
         resetForm();
         setSaved({ id: result.id, article: articleName });
@@ -270,7 +315,7 @@ export function TrackerForm({
           clearError("article");
         }}
         add={addArticleAction}
-        deleteTool={(a, onDeleted) => <DeleteArticleButton key={a.id} articleId={a.id} name={a.name} onDeleted={onDeleted} />}
+        deleteTool={edit ? undefined : (a, onDeleted) => <DeleteArticleButton key={a.id} articleId={a.id} name={a.name} onDeleted={onDeleted} />}
         error={errors.article}
         selectRef={(el) => {
           fieldRefs.current.article = el;
@@ -291,7 +336,7 @@ export function TrackerForm({
             clearError("vendor");
           }}
           add={addVendorAction}
-          deleteTool={(v, onDeleted) => <DeleteVendorButton key={v.id} vendorId={v.id} name={v.name} onDeleted={onDeleted} />}
+          deleteTool={edit ? undefined : (v, onDeleted) => <DeleteVendorButton key={v.id} vendorId={v.id} name={v.name} onDeleted={onDeleted} />}
           error={errors.vendor}
           selectRef={(el) => {
             fieldRefs.current.vendor = el;
@@ -516,6 +561,38 @@ export function TrackerForm({
           aria-describedby={errorId("attachments")}
           onChange={(e) => addFiles(e.target.files)}
         />
+        {existing.length > 0 && (
+          <ul className="rd-files" aria-label="Files already on this entry">
+            {existing.map((f) => (
+              <li key={f.path} className="rd-file">
+                {isImageType(f.type) && f.viewUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- short-lived signed Storage URL
+                  <img src={f.viewUrl} alt="" className="rd-thumb" />
+                ) : (
+                  <span className="rd-thumb rd-thumb-doc">
+                    <FileIcon className="h-6 w-6" />
+                  </span>
+                )}
+                <div className="rd-file-meta">
+                  <span className="rd-file-name">{f.name}</span>
+                  <span className="rd-file-size">{formatBytes(f.size)} · saved</span>
+                </div>
+                <button
+                  type="button"
+                  className="rd-file-remove"
+                  onClick={() => {
+                    setExisting((list) => list.filter((x) => x.path !== f.path));
+                    clearError("attachments");
+                  }}
+                  aria-label={`Remove ${f.name}`}
+                  disabled={busy}
+                >
+                  <CloseIcon />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         {files.length > 0 && (
           <ul className="rd-files">
             {files.map((f) => (
@@ -532,10 +609,10 @@ export function TrackerForm({
             ))}
           </ul>
         )}
-        {files.length < MAX_ATTACHMENTS && (
+        {existing.length + files.length < MAX_ATTACHMENTS && (
           <label htmlFor="rd-files" className="as-btn as-btn-quiet rd-tap rd-add-files">
             <PaperclipIcon className="h-4 w-4" />
-            {files.length ? "Add more files" : "Add photos or documents"}
+            {existing.length + files.length ? "Add more files" : "Add photos or documents"}
           </label>
         )}
         {errors.attachments && (
@@ -562,8 +639,13 @@ export function TrackerForm({
         <span className="rd-submit-status" aria-live="polite">
           {phase ?? (Object.values(errors).some(Boolean) ? "Check the highlighted fields." : "")}
         </span>
+        {edit && (
+          <Link href={`/research/projects/${edit.id}#update-${edit.id}`} className="as-btn as-btn-quiet rd-submit rd-cancel">
+            Cancel
+          </Link>
+        )}
         <button type="submit" className="as-btn rd-submit" disabled={busy} data-pending={busy || undefined}>
-          {busy ? "Submitting…" : "Submit"}
+          {edit ? (busy ? "Saving…" : "Save changes") : busy ? "Submitting…" : "Submit"}
         </button>
       </div>
     </form>

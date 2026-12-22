@@ -12,6 +12,8 @@ export function EntryRow({ href, children }: { href: string; children: React.Rea
   return (
     <tr
       className="rd-row"
+      // Start loading the entry as soon as the pointer is on its row, so the click feels instant.
+      onPointerEnter={() => router.prefetch(href)}
       onClick={(e) => {
         // Let the link itself (and modified clicks on it) behave normally.
         if ((e.target as HTMLElement).closest("a")) return;
