@@ -2,7 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
-import { getRdUser } from "@/lib/research/data";
+import { getRdUser, hasVendorSchema } from "@/lib/research/data";
 import {
   CATEGORY_OPTIONS,
   MAX_ATTACHMENTS,
@@ -160,10 +160,17 @@ function cleanText(value: unknown, max: number): string | null {
   return text || null;
 }
 
-export async function submitEntryAction(input: EntryInput): Promise<SubmitEntryResult> {
-  const user = await getRdUser();
-  if (!user) return { ok: false, error: NOT_ALLOWED };
+type Supabase = ReturnType<typeof createAdminClient>;
+type Checked =
+  | { ok: true; values: Record<string, unknown>; uploads: Attachment[] }
+  | { ok: false; result: Extract<SubmitEntryResult, { ok: false }> };
 
+/**
+ * Validates a submitted form (new entry or an edit): every field, the chosen
+ * article and vendor still existing, and the newly uploaded files. Returns
+ * the row values to write and the new attachments.
+ */
+async function checkEntry(input: EntryInput, supabase: Supabase): Promise<Checked> {
   const fieldErrors: Partial<Record<EntryField, string>> = {};
   const articleId = Number(input?.articleId);
   if (!Number.isInteger(articleId) || articleId <= 0) fieldErrors.article = "Choose an article.";
@@ -182,13 +189,11 @@ export async function submitEntryAction(input: EntryInput): Promise<SubmitEntryR
   const signOffs = SIGN_OFFS.map((s) => s.key).filter((k) => input?.signOffs?.includes(k));
   const priority = input?.priority === "urgent" ? "urgent" : "normal";
 
-  const supabase = createAdminClient();
-
-  // Attachments: only files this app handed out upload URLs for (one folder
-  // per submission), and only if they really are in storage - type and size
-  // are read back from storage, not taken from the browser.
+  // New attachments: only files this app handed out upload URLs for (one
+  // folder per submission), and only if they really are in storage - type
+  // and size are read back from storage, not taken from the browser.
   const requested = Array.isArray(input?.attachments) ? input.attachments.slice(0, MAX_ATTACHMENTS) : [];
-  const attachments: Attachment[] = [];
+  const uploads: Attachment[] = [];
   if (requested.length) {
     const folders = new Set(requested.map((a) => String(a?.path ?? "").split("/").slice(0, 2).join("/")));
     if (folders.size !== 1 || !requested.every((a) => ATTACHMENT_PATH.test(String(a?.path ?? "")))) {
@@ -196,7 +201,7 @@ export async function submitEntryAction(input: EntryInput): Promise<SubmitEntryR
     } else {
       const folder = [...folders][0];
       const { data: stored, error } = await supabase.storage.from(RD_BUCKET).list(folder, { limit: 100 });
-      if (error) return { ok: false, error: "Couldn't check the uploaded files. Try again." };
+      if (error) return { ok: false, result: { ok: false, error: "Couldn't check the uploaded files. Try again." } };
       const byName = new Map((stored ?? []).map((o) => [o.name, o]));
       for (const a of requested) {
         const object = byName.get(a.path.slice(folder.length + 1));
@@ -205,7 +210,7 @@ export async function submitEntryAction(input: EntryInput): Promise<SubmitEntryR
           break;
         }
         const meta = (object.metadata ?? {}) as { mimetype?: string; size?: number };
-        attachments.push({
+        uploads.push({
           path: a.path,
           name: cleanText(a.name, 200) ?? object.name,
           type: meta.mimetype ?? attachmentContentType(object.name, "") ?? "application/octet-stream",
@@ -215,20 +220,25 @@ export async function submitEntryAction(input: EntryInput): Promise<SubmitEntryR
     }
   }
 
-  if (Object.keys(fieldErrors).length) return { ok: false, error: "Check the highlighted fields.", fieldErrors };
+  const invalid = (errors: Partial<Record<EntryField, string>>): Checked => ({
+    ok: false,
+    result: { ok: false, error: "Check the highlighted fields.", fieldErrors: errors },
+  });
+  if (Object.keys(fieldErrors).length) return invalid(fieldErrors);
 
   const { data: article, error: articleError } = await supabase.from("rd_articles").select("id").eq("id", articleId).maybeSingle();
-  if (isMissingTable(articleError)) return { ok: false, error: NOT_SET_UP };
-  if (!article) return { ok: false, error: "Check the highlighted fields.", fieldErrors: { article: "That article no longer exists. Choose another." } };
+  if (isMissingTable(articleError)) return { ok: false, result: { ok: false, error: NOT_SET_UP } };
+  if (!article) return invalid({ article: "That article no longer exists. Choose another." });
   if (vendorId !== null) {
     const { data: vendor, error: vendorError } = await supabase.from("rd_vendors").select("id").eq("id", vendorId).maybeSingle();
-    if (isMissingTable(vendorError)) return { ok: false, error: VENDORS_NOT_SET_UP };
-    if (!vendor) return { ok: false, error: "Check the highlighted fields.", fieldErrors: { vendor: "That vendor/supplier no longer exists. Choose another." } };
+    if (isMissingTable(vendorError)) return { ok: false, result: { ok: false, error: VENDORS_NOT_SET_UP } };
+    if (!vendor) return invalid({ vendor: "That vendor/supplier no longer exists. Choose another." });
   }
 
-  const { data, error } = await supabase
-    .from("rd_tracking_entries")
-    .insert({
+  return {
+    ok: true,
+    uploads,
+    values: {
       article_id: articleId,
       entry_date: entryDate,
       categories,
@@ -239,18 +249,73 @@ export async function submitEntryAction(input: EntryInput): Promise<SubmitEntryR
       vendor_notes: cleanText(input?.vendorNotes, 5000),
       priority,
       due_date: dueDate || null,
-      attachments,
       sign_offs: signOffs,
-      submitted_by: user.email,
       // Only sent when chosen, so the form still saves before migration 0057.
       ...(vendorId !== null ? { vendor_id: vendorId } : {}),
-    })
+    },
+  };
+}
+
+export async function submitEntryAction(input: EntryInput): Promise<SubmitEntryResult> {
+  const user = await getRdUser();
+  if (!user) return { ok: false, error: NOT_ALLOWED };
+
+  const supabase = createAdminClient();
+  const checked = await checkEntry(input, supabase);
+  if (!checked.ok) return checked.result;
+
+  const { data, error } = await supabase
+    .from("rd_tracking_entries")
+    .insert({ ...checked.values, attachments: checked.uploads, submitted_by: user.email })
     .select("id")
     .single();
   if (error || !data) return { ok: false, error: isMissingTable(error) ? NOT_SET_UP : "Couldn't save the entry. Try again." };
 
   revalidatePath("/research/projects");
   return { ok: true, id: data.id };
+}
+
+/**
+ * Saves changes to an existing entry. `keepAttachments` are the paths of its
+ * current files that stay; any current file not listed is removed from
+ * storage once the change is saved. New files come in `attachments`, as on
+ * a new entry.
+ */
+export async function updateEntryAction(rawId: number, input: EntryInput & { keepAttachments: string[] }): Promise<SubmitEntryResult> {
+  const user = await getRdUser();
+  if (!user) return { ok: false, error: NOT_ALLOWED };
+  const id = positiveId(rawId);
+  if (!id) return { ok: false, error: "That entry doesn't exist." };
+
+  const supabase = createAdminClient();
+  const { data: current, error: readError } = await supabase.from("rd_tracking_entries").select("id, attachments").eq("id", id).maybeSingle();
+  if (isMissingTable(readError)) return { ok: false, error: NOT_SET_UP };
+  if (!current) return { ok: false, error: "That entry was deleted. Nothing was saved." };
+
+  const checked = await checkEntry(input, supabase);
+  if (!checked.ok) return checked.result;
+
+  // Only files already on this entry can be kept - never a path from elsewhere.
+  const currentFiles = (Array.isArray(current.attachments) ? current.attachments : []) as Attachment[];
+  const keep = new Set(Array.isArray(input?.keepAttachments) ? input.keepAttachments.map(String) : []);
+  const kept = currentFiles.filter((a) => keep.has(a.path));
+  const removed = currentFiles.filter((a) => !keep.has(a.path)).map((a) => a.path);
+  const attachments = [...kept, ...checked.uploads];
+  if (attachments.length > MAX_ATTACHMENTS) {
+    return { ok: false, error: "Check the highlighted fields.", fieldErrors: { attachments: `Attach up to ${MAX_ATTACHMENTS} files.` } };
+  }
+
+  const values = { ...checked.values, attachments } as Record<string, unknown>;
+  // A vendor that was cleared on the form is cleared on the entry too (when the column exists).
+  if (!("vendor_id" in values) && (await hasVendorSchema())) values.vendor_id = null;
+
+  const { error } = await supabase.from("rd_tracking_entries").update(values).eq("id", id);
+  if (error) return { ok: false, error: isMissingTable(error) ? NOT_SET_UP : "Couldn't save the changes. Try again." };
+  await removeFiles(removed);
+
+  revalidateRd();
+  revalidatePath(`/research/projects/${id}`);
+  return { ok: true, id };
 }
 
 // ------------------------------------------------------------------ delete

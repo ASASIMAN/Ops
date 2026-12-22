@@ -7,7 +7,13 @@ import { EntryView } from "./entry-view";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "R&D entry" };
 
-export default async function EntryPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function EntryPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ saved?: string }>;
+}) {
   const user = await getRdUser();
   if (!user) {
     return (
@@ -38,6 +44,7 @@ export default async function EntryPage({ params }: { params: Promise<{ id: stri
     <EntryView
       articleName={entry.articleName}
       submissions={submissions.map((s, i) => ({ entry: s, files: signed[i] }))}
+      saved={(await searchParams).saved === "1"}
     />
   );
 }

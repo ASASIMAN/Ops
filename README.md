@@ -1015,6 +1015,10 @@ every KOL it lists (`src/lib/marketing/kol-sync.ts`, `kol-sheet.ts`):
 - **R&D Project Tracking** (`/research/projects`): every entry, newest first
   (a table on desktop, cards on a phone); click one for the full entry with
   its photos and documents.
+- **Edit**: each update on an entry page has an "Edit update" button
+  (`/research/projects/[id]/edit`) - the same form, filled in. Files removed
+  there are deleted from storage when the change is saved; new files upload
+  like on a new entry. No migration needed.
 - Needs `supabase/migrations/0055_rd_tracking.sql` (tables `rd_articles` and
   `rd_tracking_entries`, plus the private Storage bucket `rd-attachments`).
   Until it's run, both pages say "Not set up yet".

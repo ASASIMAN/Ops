@@ -29,6 +29,15 @@ export function FileIcon({ className = "" }: { className?: string }) {
   );
 }
 
+export function PencilIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg {...common} className={className}>
+      <path d="M15.5 4.5 19.5 8.5 8.5 19.5H4.5V15.5L15.5 4.5Z" />
+      <path d="m13 7 4 4" />
+    </svg>
+  );
+}
+
 export function CloseIcon({ className = "" }: { className?: string }) {
   return (
     <svg {...common} className={className}>

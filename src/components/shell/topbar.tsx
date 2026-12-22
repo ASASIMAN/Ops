@@ -50,7 +50,7 @@ function Breadcrumbs({ groups }: { groups: NavGroup[] }) {
           <span className="as-crumb-sep" aria-hidden>
             /
           </span>
-          <span aria-current="page">Detail</span>
+          <span aria-current="page">{pathname.endsWith("/edit") ? "Edit" : "Detail"}</span>
         </>
       ) : (
         <span aria-current="page">{active.item.label}</span>
