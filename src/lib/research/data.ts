@@ -26,15 +26,26 @@ export async function getRdUser(): Promise<RdUser | null> {
   return { email, role };
 }
 
+/*
+ * "Has this migration been run?" checks. A migration is never un-run, so once
+ * a check passes it is remembered for the life of the server instance and
+ * later page loads skip the extra queries entirely. A failing check is asked
+ * again next time, so a page notices as soon as the migration has been run.
+ */
+let rdSchemaReady = false;
+let vendorSchemaReady = false;
+
 /** False until migration 0055 has been run. */
-export async function hasRdSchema(): Promise<boolean> {
+export const hasRdSchema = cache(async (): Promise<boolean> => {
+  if (rdSchemaReady) return true;
   const supabase = createAdminClient();
   const [entries, articles] = await Promise.all([
     supabase.from("rd_tracking_entries").select("id").limit(1),
     supabase.from("rd_articles").select("id").limit(1),
   ]);
-  return !entries.error && !articles.error;
-}
+  rdSchemaReady = !entries.error && !articles.error;
+  return rdSchemaReady;
+});
 
 /**
  * False until migration 0057 (Vendor/Supplier) has been run. Checked once per
@@ -42,12 +53,14 @@ export async function hasRdSchema(): Promise<boolean> {
  * keep working before the migration, just without vendors.
  */
 export const hasVendorSchema = cache(async (): Promise<boolean> => {
+  if (vendorSchemaReady) return true;
   const supabase = createAdminClient();
   const [vendors, column] = await Promise.all([
     supabase.from("rd_vendors").select("id").limit(1),
     supabase.from("rd_tracking_entries").select("vendor_id").limit(1),
   ]);
-  return !vendors.error && !column.error;
+  vendorSchemaReady = !vendors.error && !column.error;
+  return vendorSchemaReady;
 });
 
 export interface RdArticle {
@@ -184,19 +197,36 @@ export function groupByArticle(entries: RdEntry[]): RdArticleGroup[] {
   return [...groups.values()];
 }
 
-/** Short-lived links to an entry's files: `view` opens in the browser, `download` saves under the original name. */
-export async function signAttachments(
-  attachments: Attachment[],
-): Promise<(Attachment & { viewUrl: string | null; downloadUrl: string | null })[]> {
-  const bucket = createAdminClient().storage.from(RD_BUCKET);
-  const HOUR = 60 * 60;
-  return Promise.all(
-    attachments.map(async (a) => {
-      const [view, download] = await Promise.all([
-        bucket.createSignedUrl(a.path, HOUR),
-        bucket.createSignedUrl(a.path, HOUR, { download: a.name }),
-      ]);
-      return { ...a, viewUrl: view.data?.signedUrl ?? null, downloadUrl: download.data?.signedUrl ?? null };
+export type SignedAttachment = Attachment & { viewUrl: string | null; downloadUrl: string | null };
+
+/**
+ * Short-lived links to several entries' files, in ONE Storage request however
+ * many files there are: `viewUrl` opens in the browser, `downloadUrl` saves
+ * under the original name (the download name is a plain query parameter on
+ * the same signed link, not part of the signature).
+ */
+export async function signAttachmentGroups(groups: Attachment[][]): Promise<SignedAttachment[][]> {
+  const paths = [...new Set(groups.flat().map((a) => a.path))];
+  const urls = new Map<string, string>();
+  if (paths.length) {
+    const { data } = await createAdminClient().storage.from(RD_BUCKET).createSignedUrls(paths, 60 * 60);
+    for (const d of data ?? []) if (d.path && d.signedUrl) urls.set(d.path, d.signedUrl);
+  }
+  return groups.map((files) =>
+    files.map((a) => {
+      const viewUrl = urls.get(a.path) ?? null;
+      let downloadUrl: string | null = null;
+      if (viewUrl) {
+        const u = new URL(viewUrl);
+        u.searchParams.set("download", a.name);
+        downloadUrl = u.toString();
+      }
+      return { ...a, viewUrl, downloadUrl };
     }),
   );
+}
+
+/** Short-lived links to one entry's files (see signAttachmentGroups). */
+export async function signAttachments(attachments: Attachment[]): Promise<SignedAttachment[]> {
+  return (await signAttachmentGroups([attachments]))[0];
 }

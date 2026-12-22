@@ -8,7 +8,14 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Project Tracker Form" };
 
 export default async function TrackerFormPage() {
-  const user = await getRdUser();
+  // Everything the form needs, fetched together with the sign-in check.
+  const [user, schemaOk, vendorsOk, articles, vendorList] = await Promise.all([
+    getRdUser(),
+    hasRdSchema(),
+    hasVendorSchema(),
+    fetchArticles(),
+    fetchVendors(),
+  ]);
   if (!user) {
     return (
       <EmptyState title="Not part of your role">
@@ -17,10 +24,7 @@ export default async function TrackerFormPage() {
     );
   }
 
-  const [schemaOk, vendorsOk] = await Promise.all([hasRdSchema(), hasVendorSchema()]);
-  const [articles, vendors] = schemaOk
-    ? await Promise.all([fetchArticles(), vendorsOk ? fetchVendors() : Promise.resolve(null)])
-    : [[], null];
+  const vendors = vendorsOk ? vendorList : null;
 
   return (
     <>

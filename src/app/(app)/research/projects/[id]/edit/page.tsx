@@ -20,7 +20,18 @@ export const metadata: Metadata = { title: "Edit R&D update" };
 
 /** The tracker form, filled in with one update's values, saving changes back to it. */
 export default async function EditEntryPage({ params }: { params: Promise<{ id: string }> }) {
-  const user = await getRdUser();
+  const { id } = await params;
+  const entryId = Number(id);
+  const validId = Number.isInteger(entryId) && entryId > 0;
+  // The sign-in check and everything the form needs, all at once.
+  const [user, schemaOk, vendorsOk, entry, articles, vendorList] = await Promise.all([
+    getRdUser(),
+    hasRdSchema(),
+    hasVendorSchema(),
+    validId ? fetchEntry(entryId) : null,
+    fetchArticles(),
+    fetchVendors(),
+  ]);
   if (!user) {
     return (
       <EmptyState title="Not part of your role">
@@ -28,20 +39,16 @@ export default async function EditEntryPage({ params }: { params: Promise<{ id: 
       </EmptyState>
     );
   }
-  if (!(await hasRdSchema())) {
+  if (!schemaOk) {
     return (
       <section className="as-card">
         <NeedsMigration file={RD_MIGRATION} />
       </section>
     );
   }
-
-  const { id } = await params;
-  const entryId = Number(id);
-  if (!Number.isInteger(entryId) || entryId <= 0) notFound();
-  const [entry, articles, vendorsOk] = await Promise.all([fetchEntry(entryId), fetchArticles(), hasVendorSchema()]);
   if (!entry) notFound();
-  const [vendors, files] = await Promise.all([vendorsOk ? fetchVendors() : Promise.resolve(null), signAttachments(entry.attachments)]);
+  const vendors = vendorsOk ? vendorList : null;
+  const files = await signAttachments(entry.attachments);
 
   return (
     <>

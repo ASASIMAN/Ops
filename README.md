@@ -1019,6 +1019,10 @@ every KOL it lists (`src/lib/marketing/kol-sync.ts`, `kol-sheet.ts`):
   (`/research/projects/[id]/edit`) - the same form, filled in. Files removed
   there are deleted from storage when the change is saved; new files upload
   like on a new entry. No migration needed.
+- Speed: each page loads its data at the same time as the sign-in check;
+  the "has migration 0055/0057 been run?" checks are remembered once they
+  pass, so steady-state page loads don't repeat them; and an entry page signs
+  every file's link in one Storage request.
 - Needs `supabase/migrations/0055_rd_tracking.sql` (tables `rd_articles` and
   `rd_tracking_entries`, plus the private Storage bucket `rd-attachments`).
   Until it's run, both pages say "Not set up yet".
