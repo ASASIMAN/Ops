@@ -1,0 +1,630 @@
+/*
+ * The phone look: sentence-case type, soft rounded cards, bigger tap targets
+ * and less chrome. EVERYTHING here sits in one max-width: 767px block, so
+ * tablets and desktops never see any of it - keep it that way when adding
+ * rules. 767px pairs with Tailwind's `md:` (768px), which the pages use to
+ * switch between their phone and desktop markup.
+ *
+ * Deliberately unlayered, and imported after asasi.css: it has to win over
+ * the as-* and rd-* primitives (in the components layer) and over the
+ * "bridge" rules for older screens.
+ */
+@media (max-width: 767px) {
+  /* html:root outranks the :root block in globals.css, which comes later. */
+  html:root {
+    --as-page: #f6f6f3;
+    --as-line: #ebebe6;
+    --as-line-strong: #dcdcd5;
+    --as-topbar-h: 3.25rem;
+    --m-radius: 1rem;
+    --m-radius-sm: 0.75rem;
+  }
+
+  /* ---------------------------------------------------------- top bar */
+
+  /* The page title is right below it, so the bar carries the logo instead of
+     repeating the title; on a detail page it becomes the way back. */
+  .as-topbar {
+    gap: 0.25rem;
+    border-bottom-color: transparent;
+  }
+  body:has(.fc-dash) .as-app header.as-topbar {
+    border-color: transparent;
+  }
+  .as-iconbtn,
+  .as-search-trigger {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 999px;
+  }
+  .as-crumbs {
+    font-size: 0.9375rem;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--as-ink);
+  }
+  .as-crumbs > .as-crumb-sep,
+  .as-crumbs > [aria-current="page"] {
+    display: none;
+  }
+  .as-crumbs > a {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    min-height: 2.5rem;
+  }
+  .as-crumbs > a::before {
+    content: "";
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin: 0 0.6rem 0 0.25rem;
+    border: solid currentColor;
+    border-width: 0 0 1.5px 1.5px;
+    transform: rotate(45deg);
+  }
+  .as-topbar:has(.as-crumbs > a:not(.max-sm\:hidden)) .as-topbar-logo {
+    display: none;
+  }
+  .as-crumbs > a.max-sm\:hidden {
+    display: none;
+  }
+  .as-popover {
+    position: fixed;
+    top: calc(var(--as-topbar-h) + 0.25rem);
+    right: 0.75rem;
+    left: 0.75rem;
+    width: auto;
+    max-width: none;
+    overflow: hidden;
+    border-color: var(--as-line);
+    border-radius: var(--m-radius);
+    box-shadow: 0 12px 40px rgb(0 0 0 / 0.16);
+  }
+  .as-popover-item {
+    padding-block: 0.9rem;
+    font-size: 0.9375rem;
+  }
+
+  /* ----------------------------------------------------------- drawer */
+
+  .as-sidebar {
+    border-radius: 0 1.25rem 1.25rem 0;
+    overflow: hidden;
+  }
+  .as-sidebar-head {
+    height: 4rem;
+    border-bottom: 0;
+  }
+  .as-nav-group-head {
+    min-height: 2.75rem;
+    padding-block: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    color: rgb(255 255 255 / 0.62);
+  }
+  .as-nav-link {
+    min-height: 2.75rem;
+    margin: 0 0.75rem;
+    padding: 0.4rem 0.75rem 0.4rem 2.3rem;
+    border-radius: var(--m-radius-sm);
+    font-size: 0.9375rem;
+    color: rgb(255 255 255 / 0.88);
+  }
+  .as-nav-link[aria-current="page"] {
+    background: rgb(255 255 255 / 0.14);
+    box-shadow: none;
+  }
+  .as-nav-wip-head {
+    min-height: 2.75rem;
+    font-size: 0.8125rem;
+    letter-spacing: 0;
+    text-transform: none;
+    color: rgb(255 255 255 / 0.62);
+  }
+  .as-nav-link-wip {
+    font-style: normal;
+    color: rgb(255 255 255 / 0.62);
+  }
+  .as-sidebar-foot {
+    border-top: 0;
+    padding-bottom: calc(0.9rem + env(safe-area-inset-bottom));
+  }
+
+  /* ----------------------------------------------------------- search */
+
+  .as-palette-scrim {
+    padding: 0.75rem;
+  }
+  .as-palette {
+    max-height: 80vh;
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--m-radius);
+  }
+  .as-palette-input {
+    font-size: 1rem;
+  }
+  .as-palette-item {
+    align-items: center;
+    min-height: 2.75rem;
+    font-size: 0.9375rem;
+  }
+  .as-palette-group,
+  .as-palette-item small {
+    font-size: 0.75rem;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  /* ------------------------------------------------------------- type */
+
+  .as-content {
+    --as-pad-top: 0.75rem;
+    --as-pad-bottom: calc(3rem + env(safe-area-inset-bottom));
+  }
+  .as-content .as-page-title,
+  .as-content h1:not(.as-page-title) {
+    font-size: 1.625rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    text-transform: none;
+  }
+  .as-page-head {
+    gap: 0.75rem 1rem;
+    margin-bottom: 1.25rem;
+  }
+  .as-page-desc {
+    margin-top: 0.3rem;
+    line-height: 1.5;
+  }
+  .as-content .as-card-title,
+  .as-content .as-subtitle,
+  .as-content h2:not([class*="as-"]) {
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    text-transform: none;
+  }
+  .as-content h3:not([class*="as-"]) {
+    font-size: 0.875rem;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .as-popover .as-card-title,
+  .as-eyebrow,
+  .as-content .uppercase,
+  .as-empty strong {
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .as-popover .as-card-title,
+  .as-empty strong {
+    font-size: 0.9375rem;
+  }
+  .as-link {
+    font-size: 0.8125rem;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  /* ----------------------------------------------------- cards, tiles */
+
+  .as-card,
+  .as-content .as-stat,
+  .as-content :where(div, section, article, form, details, p).border:where(.rounded, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl) {
+    border-color: var(--as-line);
+    border-radius: var(--m-radius);
+  }
+  .as-content video {
+    border-radius: var(--m-radius);
+  }
+  /* /operations draws its boxes with a heavy top rule; same card as the rest. */
+  .as-content [class*="border-t-[var(--ops-rule)]"] {
+    border-top: 1px solid var(--as-line);
+    border-color: var(--as-line);
+    border-radius: var(--m-radius);
+    background: var(--as-surface);
+  }
+  .as-content div[class*="border-t-[var(--ops-rule)]"] {
+    container-type: inline-size;
+  }
+  .as-content div[class*="border-t-[var(--ops-rule)]"] > .text-2xl {
+    font-size: clamp(1rem, 12cqi, 1.5rem); /* a long rupiah figure stays inside its tile */
+    font-weight: 600;
+  }
+  .as-content button.border[class*="border-[var(--ops-rule)]"] {
+    min-height: 2.25rem;
+    padding-inline: 0.9rem;
+    border-color: var(--as-line-strong);
+    border-radius: 999px;
+    background: var(--as-surface);
+  }
+  /* Wide tables and hover rows must not poke out of the rounded corners.
+     `clip`, not `hidden`: a sticky bar inside a card has to keep sticking. */
+  .as-card {
+    overflow: clip;
+  }
+  .as-card-head {
+    padding: 1rem 1rem 0.75rem;
+    border-bottom: 0;
+  }
+  .as-card-pad {
+    padding: 0.5rem 1rem 1rem;
+  }
+  .as-stat {
+    min-height: 0;
+    gap: 0.35rem;
+    padding: 0.9rem 1rem;
+  }
+  .as-stat-label {
+    flex-wrap: wrap;
+    gap: 0 0.4rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .as-stat-label > span {
+    letter-spacing: 0;
+  }
+  .as-stat-value {
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .as-stat-value[data-empty="true"] {
+    font-weight: 400;
+  }
+  .as-notice {
+    border-color: var(--as-line);
+    border-left: 3px solid var(--as-copper);
+    border-radius: var(--m-radius-sm);
+  }
+  .as-notice-bad {
+    border-left-color: var(--as-red);
+  }
+  .as-notice-good {
+    border-left-color: var(--as-good);
+  }
+  .as-bar,
+  .as-bar > span {
+    border-radius: 999px;
+  }
+
+  /* --------------------------------------------- buttons and filters */
+
+  .as-btn,
+  .as-content :is(button, a, [type="submit"]):is(.bg-zinc-900, .bg-zinc-950, .bg-black):not([class*="w-"]) {
+    border-radius: 999px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .as-btn {
+    height: 2.75rem;
+  }
+  .as-btn-sm {
+    height: 2.25rem;
+    padding: 0 0.9rem;
+    font-size: 0.8125rem;
+  }
+  .as-btn-secondary {
+    border-color: var(--as-line-strong);
+    background: var(--as-surface);
+  }
+  .as-content :is(button, a).rounded:where(.border, [type="submit"]) {
+    border-radius: var(--m-radius-sm);
+  }
+  .as-content :is(a, button).rounded-full.border:not([class*="w-"]) {
+    padding: 0.5rem 0.9rem;
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .as-content span.rounded-full:not([class*="w-"]) {
+    border-radius: 999px;
+  }
+
+  /* Segmented control: separate pills in one side-scrolling row. */
+  .as-seg {
+    flex-wrap: nowrap;
+    gap: 0.4rem;
+    max-width: 100%;
+    overflow-x: auto;
+    border: 0;
+    background: transparent;
+    scrollbar-width: none;
+  }
+  .as-seg > a,
+  .as-seg > button {
+    flex: none;
+    padding: 0.5rem 0.9rem;
+    border: 1px solid var(--as-line-strong);
+    border-radius: 999px;
+    background: var(--as-surface);
+    font-size: 0.8125rem;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--as-ink);
+  }
+  .as-seg > [aria-current="true"],
+  .as-seg > [aria-pressed="true"] {
+    border-color: var(--as-green);
+    background: var(--as-green);
+    color: #fff;
+  }
+  .as-tabs > a {
+    padding-bottom: 0.8rem;
+    font-size: 0.875rem;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .as-badge {
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  /* ----------------------------------------------- fields and tables */
+
+  .as-field {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .as-content :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea):not(.fc-control) {
+    border-radius: var(--m-radius-sm);
+  }
+  /* 16px text, or iOS zooms the page when a field is tapped. Inputs inside
+     tables keep their compact size. */
+  .as-content :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea):not(td *, .fc-dash *) {
+    font-size: 1rem;
+  }
+  .as-content :is(input, select).as-input:not(td *) {
+    height: 2.75rem;
+  }
+  .as-table th,
+  .as-content thead th {
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .as-table th,
+  .as-table td {
+    padding-inline: 1rem;
+  }
+  .as-table th {
+    border-bottom-color: var(--as-line);
+  }
+
+  /* --------------------------------------------------------- forecast */
+
+  .as-app .fc-dash :is(.fc-card, .fc-note, .fc-alert) {
+    border-radius: var(--m-radius);
+  }
+  .as-app .fc-dash :is(.fc-control, .fc-btn, .fc-cell-input, .fc-tile-icon, .fc-tip) {
+    border-radius: var(--m-radius-sm);
+  }
+  .as-app .fc-dash .fc-control {
+    height: 2.75rem;
+    font-size: 1rem;
+  }
+  .fc-dash .fc-card-pad {
+    padding: 1rem;
+  }
+
+  /* --------------------------------------------- research (R&D pages) */
+
+  .rd-head {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+  .rd-head > .as-btn {
+    flex: none;
+  }
+
+  /* Entries: one card per article, straight on the page. */
+  .rd-entries {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .rd-entries > .as-card-head {
+    padding: 0 0.25rem 0.6rem;
+  }
+  .rd-entries > .as-card-head .as-card-title {
+    display: none;
+  }
+  .rd-entries .rd-cards {
+    gap: 0.75rem;
+  }
+  .rd-entries .rd-cards > li {
+    border: 1px solid var(--as-line);
+    border-radius: var(--m-radius);
+    background: var(--as-surface);
+    overflow: hidden;
+  }
+  .rd-entry-card {
+    gap: 0.35rem;
+    padding: 1rem;
+  }
+  .rd-entry-card-title {
+    font-size: 1.0625rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+  }
+  .rd-entries .rd-brief-text {
+    font-size: 0.875rem;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+  .rd-entry-card-line {
+    font-size: 0.8125rem;
+  }
+  .rd-entry-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 0.4rem;
+    font-size: 0.8125rem;
+    color: var(--as-muted);
+  }
+  .rd-entry-foot > :first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rd-progress {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.2rem;
+  }
+  .rd-progress i {
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 999px;
+    background: var(--as-line-strong);
+  }
+  .rd-progress i[data-done="true"] {
+    background: var(--as-good);
+  }
+  .rd-progress > span {
+    margin-left: 0.3rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Normal is the default, so on cards only "Urgent" is worth a mark. */
+  :is(.rd-entry-card, .rd-entry-head) .rd-priority-badge[data-priority="normal"] {
+    display: none;
+  }
+  .rd-priority-badge {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  :is(.rd-entry-card, .rd-entry-head) .rd-priority-badge[data-priority="urgent"] {
+    flex: none;
+    padding: 0.15rem 0.6rem;
+    border-radius: 999px;
+    background: var(--as-bad-bg);
+    color: var(--as-bad);
+  }
+
+  /* One article */
+  .rd-entry-head > .as-link {
+    display: none; /* the top bar's back link does this */
+  }
+  .rd-updates {
+    gap: 0.75rem;
+  }
+  .rd-update-head {
+    padding: 0.9rem 1rem;
+  }
+  .rd-update[open] > .rd-update-head {
+    padding-bottom: 0.25rem;
+    border-bottom: 0;
+  }
+  .rd-update-title {
+    font-size: 0.9375rem;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .rd-update-body {
+    gap: 1rem;
+    padding: 0.75rem 1rem 1rem;
+  }
+  .rd-label,
+  .rd-facts dt {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .rd-facts {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .rd-facts > div {
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .rd-facts dd {
+    font-size: 0.875rem;
+    text-align: right;
+  }
+  .rd-note .rd-notes {
+    font-size: 0.9375rem;
+  }
+  .rd-signoff-chips li {
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.8125rem;
+  }
+  .rd-signoff-chips li[data-done="true"] {
+    border-color: transparent;
+    background: var(--as-good-bg);
+    color: var(--as-good);
+  }
+  .rd-mini-thumb,
+  .rd-doc-chip {
+    overflow: hidden;
+    border-radius: var(--m-radius-sm);
+  }
+
+  /* The form */
+  .rd-form .rd-label {
+    font-size: 0.875rem;
+    color: var(--as-ink);
+  }
+  .rd-form {
+    padding: 1.25rem 1rem 0;
+  }
+  .rd-submit-bar {
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+  }
+  .rd-form legend.rd-label {
+    margin-bottom: 0.5rem;
+  }
+  .rd-choice {
+    flex: 0 1 auto;
+    border-radius: 999px;
+  }
+  .rd-add-article,
+  .rd-file,
+  .rd-thumb {
+    border-radius: var(--m-radius-sm);
+  }
+  .rd-priority {
+    overflow: hidden;
+    max-width: none;
+    border-radius: 999px;
+  }
+  .rd-priority-btn {
+    font-size: 0.875rem;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .rd-priority-btn[aria-pressed="true"] {
+    box-shadow: none;
+  }
+  .rd-submit {
+    font-size: 1rem;
+  }
+}

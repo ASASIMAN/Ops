@@ -22,15 +22,16 @@ export default async function ProjectsPage() {
 
   return (
     <>
-      <div className="as-page-head">
+      <div className="as-page-head rd-head">
         <div>
           <h1 className="as-page-title">R&amp;D Project Tracking</h1>
-          <p className="as-page-desc">
+          <p className="as-page-desc max-md:hidden">
             One entry per article, most recently updated first. Submitting the form again for an article adds an update to its entry. Open one to see every update.
           </p>
         </div>
         <Link href="/research/tracker-form" className="as-btn rd-tap">
-          New entry
+          <span className="md:hidden">New</span>
+          <span className="max-md:hidden">New entry</span>
         </Link>
       </div>
 

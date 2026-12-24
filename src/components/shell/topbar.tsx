@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
+import { AsasiLogo } from "@/components/brand/asasi-logo";
 import { signOutAction } from "./actions";
 import { SearchTrigger } from "./command-palette";
 import { BellIcon, MenuIcon, UserIcon } from "./icons";
@@ -202,6 +203,10 @@ export function Topbar({
       <button type="button" className="as-iconbtn -ml-2" onClick={toggleSidebar} aria-label="Toggle navigation">
         <MenuIcon />
       </button>
+      {/* Phones only: the page title sits right below, so the bar shows the logo instead of repeating it (mobile.css). */}
+      <Link href="/dashboard" className="as-topbar-logo md:hidden" aria-label="ASASI - dashboard">
+        <AsasiLogo className="h-[1.1rem]" />
+      </Link>
       <Breadcrumbs groups={groups} />
       <div className="ml-auto flex items-center gap-1">
         <SearchTrigger />
