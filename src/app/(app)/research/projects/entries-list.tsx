@@ -13,7 +13,7 @@ import { EntryRow } from "./entry-row";
  */
 export function EntriesList({ groups }: { groups: RdArticleGroup[] }) {
   return (
-    <section className="as-card">
+    <section className="as-card rd-entries">
       <header className="as-card-head">
         <h2 className="as-card-title">Entries</h2>
         <p className="as-card-note">
@@ -33,16 +33,18 @@ export function EntriesList({ groups }: { groups: RdArticleGroup[] }) {
               <Brief entry={e} />
               <p className="rd-entry-card-line">
                 {[
-                  e.vendorName,
                   withOther(e.categories, e.categoryOther).join(", "),
                   e.dueDate ? `Due ${formatDay(e.dueDate)}` : null,
-                  `Signed ${signOffSummary(e).replace(" of ", "/")}`,
                   count > 1 ? `${count} updates` : null,
                   e.attachments.length ? `${e.attachments.length} ${e.attachments.length === 1 ? "file" : "files"}` : null,
                 ]
                   .filter(Boolean)
                   .join(" · ")}
               </p>
+              <div className="rd-entry-foot">
+                <span>{e.vendorName ?? "No vendor"}</span>
+                <SignOffProgress entry={e} />
+              </div>
             </Link>
           </li>
         ))}
@@ -115,6 +117,20 @@ function Brief({ entry }: { entry: RdEntry }) {
         {brief}
       </p>
     </div>
+  );
+}
+
+/** Phone cards: one dot per sign-off, filled once given. */
+function SignOffProgress({ entry }: { entry: RdEntry }) {
+  return (
+    <span className="rd-progress">
+      {SIGN_OFFS.map((s) => (
+        <i key={s.key} aria-hidden data-done={entry.signOffs.includes(s.key)} />
+      ))}
+      <span>
+        {entry.signOffs.length}/{SIGN_OFFS.length} signed
+      </span>
+    </span>
   );
 }
 

@@ -31,7 +31,7 @@ export default async function TrackerFormPage() {
       <div className="as-page-head">
         <div>
           <h1 className="as-page-title">Project Tracker Form</h1>
-          <p className="as-page-desc">
+          <p className="as-page-desc max-md:hidden">
             Log an R&amp;D change for an article: what changed, where it was discussed, notes from both sides and who has
             signed off. Fields marked * are required.
           </p>

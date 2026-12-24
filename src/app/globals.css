@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "../styles/asasi.css";
+@import "../styles/mobile.css";
 
 /*
  * ASASI has one theme: light, like studioasasi.com. Tailwind's `dark:`
