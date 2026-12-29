@@ -476,6 +476,9 @@
   }
   .rd-updates {
     display: grid;
+    /* The column is the page's width, never its widest content: a long
+       one-line preview of a collapsed update must not widen the page. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
   }
   .rd-update-head {
@@ -516,6 +519,9 @@
   }
   .rd-update-brief {
     flex-basis: 100%;
+    /* A flex item is never narrower than its text unless told otherwise; the
+       one-line preview must shrink (and end in "…"), not widen the page. */
+    min-width: 0;
     padding-left: 1.5rem;
     overflow: hidden;
     font-size: 0.8125rem;
@@ -525,6 +531,8 @@
   }
   .rd-update-body {
     display: grid;
+    /* As in .rd-updates: the card's width, never its widest line (a long file name). */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
     padding: 0.75rem 1rem 0.9rem;
   }
@@ -575,6 +583,20 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.35rem;
+  }
+  /* A file chip with a long name shrinks to the row (its name ends in "…")
+     instead of pushing past the card's edge. */
+  .rd-file-chips {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .rd-file-chips > li {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .rd-doc-chip > .text-muted {
+    flex: none;
+    white-space: nowrap;
   }
   .rd-signoff-chips li {
     padding: 0.15rem 0.5rem;
