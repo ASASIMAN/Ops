@@ -394,6 +394,10 @@
     font-size: 0.75rem;
     color: var(--as-muted);
   }
+  /* An entry's facts as pills: phone only, shown by mobile.css. */
+  .rd-fact-pills {
+    display: none;
+  }
   /* Category pills, in the table and on phone cards */
   .rd-pills {
     display: flex;
