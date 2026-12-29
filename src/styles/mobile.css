@@ -577,8 +577,7 @@
     flex-wrap: wrap;
     gap: 0.4rem;
   }
-  .rd-fact-pill,
-  .rd-fact-pills .rd-pill {
+  .rd-fact-pill {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
@@ -593,7 +592,10 @@
     background: var(--as-surface);
     color: var(--as-ink);
   }
-  .rd-fact-pill-label {
+  .rd-fact-pill-icon {
+    width: 0.95rem;
+    height: 0.95rem;
+    flex: none;
     color: var(--as-muted);
   }
   .rd-fact-pill .rd-priority-badge {

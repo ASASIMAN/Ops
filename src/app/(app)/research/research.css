@@ -398,7 +398,7 @@
   .rd-fact-pills {
     display: none;
   }
-  /* Category pills, in the table and on phone cards */
+  /* Category pills in the desktop table */
   .rd-pills {
     display: flex;
     flex-wrap: wrap;
