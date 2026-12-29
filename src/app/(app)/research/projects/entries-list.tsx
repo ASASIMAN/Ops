@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { RdArticleGroup, RdEntry } from "@/lib/research/data";
 import { SIGN_OFFS } from "@/lib/research/options";
-import { entryBrief, formatDay, formatDayTime, withOther } from "../format";
+import { formatDay, formatDayTime, withOther } from "../format";
 import { PriorityBadge } from "../priority-badge";
 import { PaperclipIcon } from "../rd-icons";
 import { EntryRow } from "./entry-row";
@@ -30,7 +30,6 @@ export function EntriesList({ groups }: { groups: RdArticleGroup[] }) {
                 <span className="rd-entry-card-title">{e.articleName}</span>
                 <PriorityBadge priority={e.priority} />
               </div>
-              <Brief entry={e} />
               <p className="rd-entry-card-line">
                 {[
                   withOther(e.categories, e.categoryOther).join(", "),
@@ -74,7 +73,6 @@ export function EntriesList({ groups }: { groups: RdArticleGroup[] }) {
                     {e.articleName}
                   </Link>
                   {count > 1 && <span className="rd-updates-count">{count} updates</span>}
-                  <Brief entry={e} />
                 </td>
                 <td>{e.vendorName ?? "-"}</td>
                 <td className="whitespace-nowrap">{formatDay(e.entryDate)}</td>
@@ -104,19 +102,6 @@ export function EntriesList({ groups }: { groups: RdArticleGroup[] }) {
         </table>
       </div>
     </section>
-  );
-}
-
-/** Short preview of the latest notes: one line in the table, two on a phone card. */
-function Brief({ entry }: { entry: RdEntry }) {
-  const brief = entryBrief(entry);
-  if (!brief) return null;
-  return (
-    <div className="rd-brief">
-      <p className="rd-brief-text" title={brief}>
-        {brief}
-      </p>
-    </div>
   );
 }
 
