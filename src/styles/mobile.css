@@ -568,6 +568,37 @@
     font-size: 0.875rem;
     text-align: right;
   }
+  /* An update's facts as a row of pills instead of label/value lines. */
+  .rd-facts {
+    display: none;
+  }
+  .rd-fact-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .rd-fact-pill,
+  .rd-fact-pills .rd-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 2rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    line-height: 1.3;
+  }
+  .rd-fact-pill {
+    border: 1px solid var(--as-line-strong);
+    background: var(--as-surface);
+    color: var(--as-ink);
+  }
+  .rd-fact-pill-label {
+    color: var(--as-muted);
+  }
+  .rd-fact-pill .rd-priority-badge {
+    font-size: 0.8125rem;
+  }
   .rd-note .rd-notes {
     font-size: 0.9375rem;
   }

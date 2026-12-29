@@ -105,6 +105,26 @@ function SubmissionBody({ entry, files }: Submission) {
         <Fact label="Discussed on">{platforms.length ? platforms.join(", ") : "-"}</Fact>
       </dl>
 
+      {/* Phone only (see mobile.css): the same facts as a row of pills. */}
+      <ul className="rd-fact-pills" aria-label="Details">
+        {entry.vendorName && <FactPill label="Vendor">{entry.vendorName}</FactPill>}
+        <FactPill label="Date">{formatDay(entry.entryDate)}</FactPill>
+        <FactPill label="Due">{entry.dueDate ? formatDay(entry.dueDate) : "None"}</FactPill>
+        <li className="rd-fact-pill">
+          <PriorityBadge priority={entry.priority} />
+        </li>
+        {categories.map((c) => (
+          <li key={`c-${c}`} className="rd-pill">
+            {c}
+          </li>
+        ))}
+        {platforms.map((p) => (
+          <FactPill key={`p-${p}`} label="Discussed">
+            {p}
+          </FactPill>
+        ))}
+      </ul>
+
       <div className="rd-notes-pair">
         <Note label="ASASI notes" text={entry.asasiNotes} />
         <Note label="Vendor / Supplier notes" text={entry.vendorNotes} />
@@ -156,6 +176,15 @@ function SubmissionBody({ entry, files }: Submission) {
         </div>
       )}
     </div>
+  );
+}
+
+function FactPill({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <li className="rd-fact-pill">
+      <span className="rd-fact-pill-label">{label}</span>
+      {children}
+    </li>
   );
 }
 

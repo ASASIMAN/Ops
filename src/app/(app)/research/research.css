@@ -394,6 +394,28 @@
     font-size: 0.75rem;
     color: var(--as-muted);
   }
+  /* An entry's facts as pills: phone only, shown by mobile.css. */
+  .rd-fact-pills {
+    display: none;
+  }
+  /* Category pills, in the table and on phone cards */
+  .rd-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+  .rd-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.15rem 0.6rem;
+    border: 1px solid rgb(28 43 16 / 0.14);
+    border-radius: 999px;
+    background: var(--as-cream);
+    color: var(--as-green);
+    font-size: 0.75rem;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
   /* Short brief of an entry's notes, in the table and on phone cards */
   .rd-article-cell {
     min-width: 14rem;
@@ -454,6 +476,9 @@
   }
   .rd-updates {
     display: grid;
+    /* The column is the page's width, never its widest content: a long
+       one-line preview of a collapsed update must not widen the page. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
   }
   .rd-update-head {
@@ -494,6 +519,9 @@
   }
   .rd-update-brief {
     flex-basis: 100%;
+    /* A flex item is never narrower than its text unless told otherwise; the
+       one-line preview must shrink (and end in "…"), not widen the page. */
+    min-width: 0;
     padding-left: 1.5rem;
     overflow: hidden;
     font-size: 0.8125rem;
@@ -503,6 +531,8 @@
   }
   .rd-update-body {
     display: grid;
+    /* As in .rd-updates: the card's width, never its widest line (a long file name). */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
     padding: 0.75rem 1rem 0.9rem;
   }
@@ -553,6 +583,20 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.35rem;
+  }
+  /* A file chip with a long name shrinks to the row (its name ends in "…")
+     instead of pushing past the card's edge. */
+  .rd-file-chips {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .rd-file-chips > li {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .rd-doc-chip > .text-muted {
+    flex: none;
+    white-space: nowrap;
   }
   .rd-signoff-chips li {
     padding: 0.15rem 0.5rem;
