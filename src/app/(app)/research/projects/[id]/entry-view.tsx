@@ -119,7 +119,7 @@ function SubmissionBody({ entry, files }: Submission) {
           <PriorityBadge priority={entry.priority} />
         </li>
         {categories.map((c) => (
-          <li key={`c-${c}`} className="rd-pill">
+          <li key={`c-${c}`} className="rd-fact-pill">
             {c}
           </li>
         ))}
