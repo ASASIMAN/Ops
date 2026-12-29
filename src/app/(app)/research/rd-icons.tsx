@@ -29,6 +29,16 @@ export function FileIcon({ className = "" }: { className?: string }) {
   );
 }
 
+/** Due date marker on the phone's fact pills. */
+export function ClockIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg {...common} className={className}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </svg>
+  );
+}
+
 export function PencilIcon({ className = "" }: { className?: string }) {
   return (
     <svg {...common} className={className}>

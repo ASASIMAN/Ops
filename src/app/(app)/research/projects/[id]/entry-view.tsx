@@ -4,7 +4,7 @@ import { SIGN_OFFS, formatBytes, isImageType, type Attachment } from "@/lib/rese
 import { entryBrief, formatDay, formatDayTime, withOther } from "../../format";
 import { PriorityBadge } from "../../priority-badge";
 import { DeleteArticleButton, DeleteEntryButton } from "../../delete-button";
-import { FileIcon, PencilIcon } from "../../rd-icons";
+import { ClockIcon, FileIcon, PencilIcon } from "../../rd-icons";
 
 export type SignedAttachment = Attachment & { viewUrl: string | null; downloadUrl: string | null };
 
@@ -109,7 +109,12 @@ function SubmissionBody({ entry, files }: Submission) {
       <ul className="rd-fact-pills" aria-label="Details">
         {entry.vendorName && <FactPill label="Vendor">{entry.vendorName}</FactPill>}
         <FactPill label="Date">{formatDay(entry.entryDate)}</FactPill>
-        <FactPill label="Due">{entry.dueDate ? formatDay(entry.dueDate) : "None"}</FactPill>
+        {entry.dueDate && (
+          <FactPill label="Due">
+            <ClockIcon className="rd-fact-pill-icon" />
+            {formatDay(entry.dueDate)}
+          </FactPill>
+        )}
         <li className="rd-fact-pill">
           <PriorityBadge priority={entry.priority} />
         </li>
@@ -182,7 +187,8 @@ function SubmissionBody({ entry, files }: Submission) {
 function FactPill({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <li className="rd-fact-pill">
-      <span className="rd-fact-pill-label">{label}</span>
+      {/* Shown to screen readers only: on screen a pill is just its value. */}
+      <span className="sr-only">{label}: </span>
       {children}
     </li>
   );

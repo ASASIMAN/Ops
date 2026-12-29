@@ -593,7 +593,10 @@
     background: var(--as-surface);
     color: var(--as-ink);
   }
-  .rd-fact-pill-label {
+  .rd-fact-pill-icon {
+    width: 0.95rem;
+    height: 0.95rem;
+    flex: none;
     color: var(--as-muted);
   }
   .rd-fact-pill .rd-priority-badge {
