@@ -30,16 +30,8 @@ export function EntriesList({ groups }: { groups: RdArticleGroup[] }) {
                 <span className="rd-entry-card-title">{e.articleName}</span>
                 <PriorityBadge priority={e.priority} />
               </div>
-              <p className="rd-entry-card-line">
-                {[
-                  withOther(e.categories, e.categoryOther).join(", "),
-                  e.dueDate ? `Due ${formatDay(e.dueDate)}` : null,
-                  count > 1 ? `${count} updates` : null,
-                  e.attachments.length ? `${e.attachments.length} ${e.attachments.length === 1 ? "file" : "files"}` : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
+              <CategoryPills entry={e} />
+              <CardFacts entry={e} count={count} />
               <div className="rd-entry-foot">
                 <span>{e.vendorName ?? "No vendor"}</span>
                 <SignOffProgress entry={e} />
@@ -76,7 +68,9 @@ export function EntriesList({ groups }: { groups: RdArticleGroup[] }) {
                 </td>
                 <td>{e.vendorName ?? "-"}</td>
                 <td className="whitespace-nowrap">{formatDay(e.entryDate)}</td>
-                <td>{withOther(e.categories, e.categoryOther).join(", ")}</td>
+                <td>
+                  <CategoryPills entry={e} />
+                </td>
                 <td>
                   <PriorityBadge priority={e.priority} />
                 </td>
@@ -103,6 +97,31 @@ export function EntriesList({ groups }: { groups: RdArticleGroup[] }) {
       </div>
     </section>
   );
+}
+
+/** Each category (the ticked ones and the "+ Other" text) as its own pill. */
+function CategoryPills({ entry }: { entry: RdEntry }) {
+  const categories = withOther(entry.categories, entry.categoryOther);
+  if (!categories.length) return <span className="text-muted">-</span>;
+  return (
+    <ul className="rd-pills" aria-label="Category">
+      {categories.map((c) => (
+        <li key={c} className="rd-pill">
+          {c}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Phone cards: due date, number of updates and files, when there are any. */
+function CardFacts({ entry, count }: { entry: RdEntry; count: number }) {
+  const facts = [
+    entry.dueDate ? `Due ${formatDay(entry.dueDate)}` : null,
+    count > 1 ? `${count} updates` : null,
+    entry.attachments.length ? `${entry.attachments.length} ${entry.attachments.length === 1 ? "file" : "files"}` : null,
+  ].filter(Boolean);
+  return facts.length ? <p className="rd-entry-card-line">{facts.join(" · ")}</p> : null;
 }
 
 /** Phone cards: one dot per sign-off, filled once given. */
