@@ -30,7 +30,6 @@ export function EntriesList({ groups }: { groups: RdArticleGroup[] }) {
                 <span className="rd-entry-card-title">{e.articleName}</span>
                 <PriorityBadge priority={e.priority} />
               </div>
-              <CategoryPills entry={e} />
               <CardFacts entry={e} count={count} />
               <div className="rd-entry-foot">
                 <span>{e.vendorName ?? "No vendor"}</span>
